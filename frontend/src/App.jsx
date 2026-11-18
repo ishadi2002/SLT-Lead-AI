@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
   UploadCloud, Download, Search, GraduationCap, 
-  BriefcaseBusiness, Wifi, ShieldCheck, CheckCircle2, AlertTriangle, Sparkles, Cpu
+  BriefcaseBusiness, Wifi, ShieldCheck, CheckCircle2, AlertTriangle
 } from 'lucide-react';
 
 const BASE = 'http://127.0.0.1:8000';
@@ -12,6 +12,69 @@ const categoryDefs = [
   { key: 'broadband', name: 'Broadband', icon: Wifi, desc: 'Residential · Galle Geo' },
 ];
 
+function SLTMobitelLogo() {
+  return (
+    <svg
+      viewBox="0 0 215 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ height: '42px', width: 'auto', display: 'block', flexShrink: 0 }}
+      aria-label="SLTMOBITEL"
+    >
+      {/* Top-left slanted bars */}
+      <rect
+        x="18"
+        y="4"
+        width="5.2"
+        height="19"
+        rx="2.6"
+        transform="rotate(28 18 4)"
+        fill="#004C97"
+      />
+      <rect
+        x="29"
+        y="6"
+        width="5.2"
+        height="21"
+        rx="2.6"
+        transform="rotate(28 29 6)"
+        fill="#00AEEF"
+      />
+      <rect
+        x="23"
+        y="17"
+        width="5.2"
+        height="19"
+        rx="2.6"
+        transform="rotate(28 23 17)"
+        fill="#58B947"
+      />
+      <rect
+        x="34"
+        y="19"
+        width="5.2"
+        height="12"
+        rx="2.6"
+        transform="rotate(28 34 19)"
+        fill="#003B73"
+      />
+
+      {/* SLTMOBITEL Wordmark */}
+      <text
+        x="34"
+        y="53"
+        fontFamily="'Inter', 'Segoe UI', Arial, sans-serif"
+        fontWeight="800"
+        fontSize="24"
+        letterSpacing="0.5"
+      >
+        <tspan fill="#004C97">SLT</tspan>
+        <tspan fill="#58B947">MOBITEL</tspan>
+      </text>
+    </svg>
+  );
+}
+
 export default function App() {
   const [category, setCategory] = useState('education');
   const [file, setFile] = useState(null);
@@ -21,15 +84,6 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [showOriginal, setShowOriginal] = useState(false);
   const [sheet, setSheet] = useState('all');
-  const [aiStatus, setAiStatus] = useState(null); // null | { ready, model, fallback }
-
-  // Check AI status on load
-  useEffect(() => {
-    fetch(`${BASE}/api/health`)
-      .then(r => r.json())
-      .then(d => setAiStatus(d.ai_engine || null))
-      .catch(() => setAiStatus(null));
-  }, []);
 
   const reset = () => {
     setFile(null);
@@ -85,51 +139,15 @@ export default function App() {
   });
 
   const columns = [...new Set(shown.flatMap((x) => Object.keys(x.original || {})))];
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function download() {
-    if (result) window.location.href = `${BASE}/api/export/${result.analysis_id}`;
-  }
-
-  const sheets = [...new Set((result?.rows || []).map((x) => x.sheet))];
-
-  const shown = (result?.rows || []).filter((row) => {
-    const sheetMatches = sheet === 'all' || row.sheet === sheet;
-    const searchTarget = [
-      row.name,
-      row.phone,
-      row.reason,
-      ...Object.values(row.original || {})
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-
-    return sheetMatches && searchTarget.includes(query.toLowerCase());
-  });
-
-  const columns = [...new Set(shown.flatMap((x) => Object.keys(x.original || {})))];
 
   return (
     <div className="page">
       <header className="topbar">
-        <div className="brandmark">SLT</div>
+        <SLTMobitelLogo />
         <div>
           <strong>Lead Qualification</strong>
           <div className="subtle">Meta Campaign Lead Review</div>
         </div>
-        {/* AI Engine Status Badge */}
-        {aiStatus && (
-          <span className={`ai-badge ${aiStatus.ready ? 'ai-on' : 'ai-off'}`}>
-            {aiStatus.ready
-              ? <><Sparkles size={13}/> Gemini AI · {aiStatus.model}</>
-              : <><Cpu size={13}/> Rule Engine (set GEMINI_API_KEY)</>
-            }
-          </span>
-        )}
         <span className="topright">LOCAL ANALYSIS · NO EXTERNAL UPLOADS</span>
       </header>
 
