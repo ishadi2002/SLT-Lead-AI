@@ -22,9 +22,9 @@ for _candidate in (_BASE_DIR / ".env", _BASE_DIR.parent / ".env"):
 from dotenv import load_dotenv
 load_dotenv(_BASE_DIR / ".env")
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from openpyxl import Workbook
 from openpyxl.reader.excel import load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -247,6 +247,18 @@ def health():
     }
 
 
+# ── Meta Facebook Webhook Verification Endpoint ─────────────────────────────
+@app.get("/api/webhook/facebook")
+async def verify_facebook_webhook(
+    mode: str = Query(None, alias="hub.mode"),
+    token: str = Query(None, alias="hub.verify_token"),
+    challenge: str = Query(None, alias="hub.challenge")
+):
+    if mode == "subscribe" and token == "slt_secure_verify_token":
+        return PlainTextResponse(challenge)
+    raise HTTPException(status_code=403, detail="Verification token mismatch")
+
+
 @app.post("/api/analyze")
 def analyze_file(
     category: Annotated[str, Form()],
@@ -302,5 +314,5 @@ def export(analysis_id: str):
     return StreamingResponse(
         build_export(result),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": 'attachment; filename="SLT_Top_Leads.xlsx"'},
+        headers={"Content-Disposition": 'attachment; filename="SLT_Top_Leads.xlsx"'}, 
     )
