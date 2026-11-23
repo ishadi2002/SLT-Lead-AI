@@ -9,22 +9,39 @@ import {
   ShieldCheck,
   CheckCircle2,
   AlertTriangle,
-  Radio,
+  Database,
   RefreshCw,
+  Clock,
 } from 'lucide-react';
 
-const BASE = 'http://127.0.0.1:8000';
-const WEBHOOK_ENDPOINT_CANDIDATES = [
-  '/api/webhook/facebook/leads',
-  '/api/leads/facebook',
-  '/api/leads',
-];
+const BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8001';
 
 const categoryDefs = [
   { key: 'education', name: 'Education', icon: GraduationCap },
   { key: 'business', name: 'Business', icon: BriefcaseBusiness },
   { key: 'broadband', name: 'Broadband', icon: Wifi },
 ];
+
+const socialPlatforms = [
+  { key: 'Facebook', label: 'Facebook', color: '#1877F2' },
+  { key: 'Instagram', label: 'Instagram', color: '#E1306C' },
+  { key: 'LinkedIn', label: 'LinkedIn', color: '#0A66C2' },
+];
+
+const priorityColors = {
+  High: { bg: '#dcfce7', color: '#166534', border: '#86efac' },
+  Moderate: { bg: '#fef9c3', color: '#854d0e', border: '#fde047' },
+  Low: { bg: '#fee2e2', color: '#991b1b', border: '#fca5a5' },
+};
+
+const crmStatusColors = {
+  'Created in CRM': { bg: '#dcfce7', color: '#166534' },
+  'Not Created — Unqualified': { bg: '#fee2e2', color: '#991b1b' },
+  'Not Created — RTOM Unmapped': { bg: '#fef3c7', color: '#92400e' },
+  'Not Created — Missing Mandatory Fields': { bg: '#fef3c7', color: '#92400e' },
+  'CRM Creation Failed': { bg: '#fee2e2', color: '#991b1b' },
+  'Skipped — Duplicate': { bg: '#e0e7ff', color: '#3730a3' },
+};
 
 function SLTMobitelLogo() {
   return (
@@ -35,53 +52,11 @@ function SLTMobitelLogo() {
       style={{ height: '42px', width: 'auto', display: 'block', flexShrink: 0 }}
       aria-label="SLTMOBITEL"
     >
-      {/* Top-left slanted bars */}
-      <rect
-        x="18"
-        y="4"
-        width="5.2"
-        height="19"
-        rx="2.6"
-        transform="rotate(28 18 4)"
-        fill="#004C97"
-      />
-      <rect
-        x="29"
-        y="6"
-        width="5.2"
-        height="21"
-        rx="2.6"
-        transform="rotate(28 29 6)"
-        fill="#00AEEF"
-      />
-      <rect
-        x="23"
-        y="17"
-        width="5.2"
-        height="19"
-        rx="2.6"
-        transform="rotate(28 23 17)"
-        fill="#58B947"
-      />
-      <rect
-        x="34"
-        y="19"
-        width="5.2"
-        height="12"
-        rx="2.6"
-        transform="rotate(28 34 19)"
-        fill="#003B73"
-      />
-
-      {/* SLTMOBITEL Wordmark */}
-      <text
-        x="34"
-        y="53"
-        fontFamily="'Inter', 'Segoe UI', Arial, sans-serif"
-        fontWeight="800"
-        fontSize="24"
-        letterSpacing="0.5"
-      >
+      <rect x="18" y="4" width="5.2" height="19" rx="2.6" transform="rotate(28 18 4)" fill="#004C97" />
+      <rect x="29" y="6" width="5.2" height="21" rx="2.6" transform="rotate(28 29 6)" fill="#00AEEF" />
+      <rect x="23" y="17" width="5.2" height="19" rx="2.6" transform="rotate(28 23 17)" fill="#58B947" />
+      <rect x="34" y="19" width="5.2" height="12" rx="2.6" transform="rotate(28 34 19)" fill="#003B73" />
+      <text x="34" y="53" fontFamily="'Inter', 'Segoe UI', Arial, sans-serif" fontWeight="800" fontSize="24" letterSpacing="0.5">
         <tspan fill="#004C97">SLT</tspan>
         <tspan fill="#58B947">MOBITEL</tspan>
       </text>
@@ -89,76 +64,64 @@ function SLTMobitelLogo() {
   );
 }
 
-function normalizeWebhookLeads(payload) {
-  const rawList = Array.isArray(payload)
-    ? payload
-    : Array.isArray(payload?.leads)
-    ? payload.leads
-    : Array.isArray(payload?.items)
-    ? payload.items
-    : Array.isArray(payload?.rows)
-    ? payload.rows
-    : [];
+function PriorityBadge({ priority }) {
+  if (!priority) return <span className="subtle">—</span>;
+  const style = priorityColors[priority] || { bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' };
+  return (
+    <span
+      style={{
+        display: 'inline-block',
+        padding: '2px 10px',
+        borderRadius: '12px',
+        fontSize: '0.78rem',
+        fontWeight: 600,
+        background: style.bg,
+        color: style.color,
+        border: `1px solid ${style.border}`,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {priority}
+    </span>
+  );
+}
 
-  return rawList.map((item, idx) => {
-    const original =
-      item?.original && typeof item.original === 'object'
-        ? item.original
-        : {
-            leadgen_id: item?.leadgen_id || item?.id || '',
-            form_id: item?.form_id || '',
-            ad_id: item?.ad_id || '',
-            page_id: item?.page_id || '',
-            email: item?.email || '',
-          };
-
-    const feedbackParts = [
-      item?.feedback,
-      item?.message,
-      item?.form_name ? `Form: ${item.form_name}` : '',
-      item?.leadgen_id ? `Lead ID: ${item.leadgen_id}` : '',
-      original?.['Customer Feedback'],
-      original?.['Feedback'],
-      original?.['Column G'],
-      original?.['Column H'],
-      original?.['Column I'],
-      original?.['2nd Call Remarks'],
-    ].filter(Boolean);
-
-    return {
-      id: item?.id || item?.leadgen_id || `webhook-${idx}`,
-      sheet: item?.sheet || item?.source || 'Meta Webhook',
-      row: item?.row ?? idx + 1,
-      category: (item?.category || '').toLowerCase(),
-      name:
-        item?.name ||
-        item?.full_name ||
-        original?.full_name ||
-        original?.name ||
-        'Meta Lead',
-      phone:
-        item?.phone ||
-        item?.phone_number ||
-        original?.phone_number ||
-        original?.phone ||
-        '',
-      reason:
-        item?.reason ||
-        item?.qualification_reason ||
-        item?.status ||
-        'Received via Meta Webhook',
-      feedback: feedbackParts.join(' | ') || '—',
-      received_at:
-        item?.received_at ||
-        item?.created_at ||
-        item?.created_time ||
-        '',
-      original,
-    };
-  });
+function CRMStatusBadge({ status }) {
+  if (!status) return <span className="subtle">—</span>;
+  const style = crmStatusColors[status] || { bg: '#f1f5f9', color: '#475569' };
+  return (
+    <span
+      style={{
+        display: 'inline-block',
+        padding: '3px 10px',
+        borderRadius: '8px',
+        fontSize: '0.75rem',
+        fontWeight: 500,
+        background: style.bg,
+        color: style.color,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {status}
+    </span>
+  );
 }
 
 export default function App() {
+  // SQLite Social Media Platform Tabs State
+  const [activeSocialPlatform, setActiveSocialPlatform] = useState('Facebook');
+  const [socialLeads, setSocialLeads] = useState([]);
+  const [socialCounts, setSocialCounts] = useState({
+    Facebook: 0,
+    Instagram: 0,
+    LinkedIn: 0,
+    total: 0,
+  });
+  const [loadingSocial, setLoadingSocial] = useState(false);
+  const [socialSearch, setSocialSearch] = useState('');
+  const [socialStatusFilter, setSocialStatusFilter] = useState('all');
+
+  // Weekly Excel Workbook Upload State
   const [category, setCategory] = useState('education');
   const [file, setFile] = useState(null);
   const [result, setResult] = useState(null);
@@ -168,43 +131,64 @@ export default function App() {
   const [showOriginal, setShowOriginal] = useState(false);
   const [sheet, setSheet] = useState('all');
 
-  // Webhook live leads state
-  const [webhookLeads, setWebhookLeads] = useState([]);
-  const [loadingWebhook, setLoadingWebhook] = useState(false);
-  const [webhookStatus, setWebhookStatus] = useState('idle'); // 'idle' | 'live' | 'unavailable'
-  const [lastSyncedAt, setLastSyncedAt] = useState('');
-
-  const fetchWebhookLeads = useCallback(async (isSilent = false) => {
-    if (!isSilent) setLoadingWebhook(true);
+  const fetchSocialLeadsFromDb = useCallback(async (platform, silent = false) => {
+    if (!silent) setLoadingSocial(true);
     try {
-      for (const path of WEBHOOK_ENDPOINT_CANDIDATES) {
-        const res = await fetch(`${BASE}${path}`);
-        if (res.ok) {
-          const data = await res.json();
-          const normalized = normalizeWebhookLeads(data);
-          setWebhookLeads(normalized);
-          setWebhookStatus('live');
-          setLastSyncedAt(new Date().toLocaleTimeString());
-          return;
+      const res = await fetch(`${BASE}/api/webhook/leads?source=${encodeURIComponent(platform)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setSocialLeads(Array.isArray(data.leads) ? data.leads : []);
+        if (data.counts) {
+          setSocialCounts(data.counts);
         }
       }
-      setWebhookStatus('unavailable');
     } catch {
-      setWebhookStatus('unavailable');
+      // Ignore silent background sync errors
     } finally {
-      if (!isSilent) setLoadingWebhook(false);
+      if (!silent) setLoadingSocial(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchWebhookLeads(false);
-    const interval = setInterval(() => {
-      fetchWebhookLeads(true);
-    }, 8000);
-    return () => clearInterval(interval);
-  }, [fetchWebhookLeads]);
+    fetchSocialLeadsFromDb(activeSocialPlatform, false);
+    const timer = setInterval(() => {
+      fetchSocialLeadsFromDb(activeSocialPlatform, true);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [activeSocialPlatform, fetchSocialLeadsFromDb]);
 
-  const reset = () => {
+  const handleSelectSocialPlatform = (platform) => {
+    setActiveSocialPlatform(platform);
+    setSocialSearch('');
+    setSocialStatusFilter('all');
+  };
+
+  const filteredSocialLeads = socialLeads.filter((item) => {
+    const matchesStatus =
+      socialStatusFilter === 'all' ||
+      (socialStatusFilter === 'qualified' && Boolean(item.qualified)) ||
+      (socialStatusFilter === 'unqualified' && !item.qualified);
+
+    const hay = [
+      item.name,
+      item.phone,
+      item.email,
+      item.city,
+      item.category,
+      item.feedback,
+      item.reason,
+      item.crm_status,
+      item.rtom_area,
+      item.received_at,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+
+    return matchesStatus && hay.includes(socialSearch.toLowerCase());
+  });
+
+  const resetExcel = () => {
     setFile(null);
     setResult(null);
     setError('');
@@ -240,30 +224,24 @@ export default function App() {
     if (result) window.location.href = `${BASE}/api/export/${result.analysis_id}`;
   }
 
-  const combinedRows = [
-    ...(result?.rows || []).map((r, idx) => ({
-      ...r,
-      id: r.id || `excel-${r.sheet || 'sheet'}-${r.row ?? idx}-${idx}`,
-      feedback:
-        [
-          r.original?.['Customer Feedback'],
-          r.original?.['Feedback'],
-          r.original?.['Column G'],
-          r.original?.['Column H'],
-          r.original?.['Column I'],
-          r.original?.['2nd Call Remarks'],
-        ]
-          .filter(Boolean)
-          .join(' | ') || '—',
-    })),
-    ...webhookLeads.filter(
-      (w) => !w.category || w.category === category.toLowerCase()
-    ),
-  ];
+  const excelRows = (result?.rows || []).map((r, idx) => ({
+    ...r,
+    id: r.id || `excel-${r.sheet || 'sheet'}-${r.row ?? idx}-${idx}`,
+    feedback:
+      [
+        r.original?.['Customer Feedback'],
+        r.original?.['Feedback'],
+        r.original?.['Column G'],
+        r.original?.['Column H'],
+        r.original?.['Column I'],
+        r.original?.['2nd Call Remarks'],
+      ]
+        .filter(Boolean)
+        .join(' | ') || '—',
+  }));
 
-  const sheets = [...new Set(combinedRows.map((x) => x.sheet).filter(Boolean))];
-
-  const shown = combinedRows.filter((row) => {
+  const sheets = [...new Set(excelRows.map((x) => x.sheet).filter(Boolean))];
+  const shownExcel = excelRows.filter((row) => {
     const sheetMatches = sheet === 'all' || row.sheet === sheet;
     const searchTarget = [
       row.name,
@@ -271,6 +249,9 @@ export default function App() {
       row.reason,
       row.feedback,
       row.sheet,
+      row.priority,
+      row.crm_status,
+      row.rtom_area,
       ...Object.values(row.original || {}),
     ]
       .filter(Boolean)
@@ -279,14 +260,7 @@ export default function App() {
 
     return sheetMatches && searchTarget.includes(query.toLowerCase());
   });
-
-  const columns = [...new Set(shown.flatMap((x) => Object.keys(x.original || {})))];
-  const hasAnyTableData = Boolean(result) || webhookLeads.length > 0;
-
-  const totalAnalyzedDisplay =
-    (result?.total_rows ?? 0) + webhookLeads.length;
-  const topLeadsDisplay =
-    (result?.top_leads ?? 0) + webhookLeads.length;
+  const columns = [...new Set(shownExcel.flatMap((x) => Object.keys(x.original || {})))];
 
   return (
     <div className="page">
@@ -294,24 +268,20 @@ export default function App() {
         <SLTMobitelLogo />
         <div>
           <strong>Lead Qualification</strong>
-          <div className="subtle">Meta Campaign & Webhook Lead Review</div>
+          <div className="subtle">Social Media-to-CRM Lead Integration · AI Enablement Platform</div>
         </div>
-        <span className="topright">
-          {webhookStatus === 'live'
-            ? 'WEBHOOK LIVE · LOCAL QUALIFICATION'
-            : 'WEBHOOK READY · LOCAL QUALIFICATION'}
-        </span>
+        <span className="topright">SQLITE DB · CRM INTEGRATION</span>
       </header>
 
       <main className="content">
         <div className="intro">
           <div>
             <div className="eyebrow">CAMPAIGN INTELLIGENCE</div>
-            <h1>Find your best leads.</h1>
+            <h1>Qualify, map and create CRM leads.</h1>
             <p>
-              Upload a weekly Excel file or receive live Meta webhook leads,
-              choose the campaign category, and review or export top leads with
-              their details and clear selection reasons.
+              Incoming Facebook, Instagram, and LinkedIn leads are stored permanently in the SQL
+              database with arrival timestamps, qualified automatically, mapped to RTOM areas,
+              and routed to CRM or Brand Marketing.
             </p>
           </div>
           <div className="introicon">
@@ -319,8 +289,176 @@ export default function App() {
           </div>
         </div>
 
+        {/* ── Social Media SQL Database Section (Facebook / Instagram / LinkedIn Buttons) ── */}
+        <section className="panel" style={{ marginBottom: '20px' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '10px',
+              marginBottom: '14px',
+            }}
+          >
+            <div>
+              <div
+                className="sectiontitle"
+                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+              >
+                <Database size={18} /> Social Media Incoming Leads (SQL Database)
+              </div>
+              <p className="subtle" style={{ margin: '2px 0 0' }}>
+                Click Facebook, Instagram, or LinkedIn below to open stored leads with arrival timestamps.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => fetchSocialLeadsFromDb(activeSocialPlatform, false)}
+              disabled={loadingSocial}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 14px',
+                borderRadius: '10px',
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#0f172a',
+                fontWeight: 500,
+                cursor: 'pointer',
+              }}
+            >
+              <RefreshCw size={15} />
+              <span>{loadingSocial ? 'Loading…' : 'Refresh DB'}</span>
+            </button>
+          </div>
+
+          {/* Platform Buttons: Facebook | Instagram | LinkedIn */}
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '16px' }}>
+            {socialPlatforms.map((p) => {
+              const isSelected = activeSocialPlatform === p.key;
+              const count = socialCounts[p.key] ?? 0;
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => handleSelectSocialPlatform(p.key)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    padding: '12px 20px',
+                    borderRadius: '12px',
+                    border: isSelected ? `2px solid ${p.color}` : '1px solid #cbd5e1',
+                    background: isSelected ? `${p.color}12` : '#ffffff',
+                    color: '#0f172a',
+                    fontWeight: 700,
+                    fontSize: '0.95rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span
+                    style={{
+                      width: '10px',
+                      height: '10px',
+                      borderRadius: '50%',
+                      background: p.color,
+                    }}
+                  />
+                  <span>{p.label}</span>
+                  <span
+                    style={{
+                      padding: '2px 9px',
+                      borderRadius: '999px',
+                      fontSize: '0.8rem',
+                      background: isSelected ? p.color : '#e2e8f0',
+                      color: isSelected ? '#ffffff' : '#334155',
+                    }}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Search & Status Filter inside Active Platform */}
+          <div className="filters" style={{ marginBottom: '12px' }}>
+            <input
+              aria-label="Search social leads"
+              value={socialSearch}
+              onChange={(e) => setSocialSearch(e.target.value)}
+              placeholder={`Search ${activeSocialPlatform} leads by name, phone, city, time, CRM status…`}
+            />
+            <select
+              aria-label="Filter qualification"
+              value={socialStatusFilter}
+              onChange={(e) => setSocialStatusFilter(e.target.value)}
+            >
+              <option value="all">
+                All {activeSocialPlatform} leads ({socialLeads.length})
+              </option>
+              <option value="qualified">Qualified only</option>
+              <option value="unqualified">Unqualified only</option>
+            </select>
+          </div>
+
+          {/* SQL Table for Selected Platform */}
+          <div className="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Received Time</th>
+                  <th>Name</th>
+                  <th>Phone</th>
+                  <th>City</th>
+                  <th>Category</th>
+                  <th>Priority</th>
+                  <th>Customer Feedback</th>
+                  <th>Qualification Reason</th>
+                  <th>CRM Status</th>
+                  <th>RTOM Area</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredSocialLeads.map((r) => (
+                  <tr key={r.id || r.db_id}>
+                    <td className="mono" style={{ whiteSpace: 'nowrap' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <Clock size={13} /> {r.received_at || '—'}
+                      </span>
+                    </td>
+                    <td>{r.name || '—'}</td>
+                    <td className="mono">{r.phone || '—'}</td>
+                    <td>{r.city || '—'}</td>
+                    <td style={{ textTransform: 'capitalize' }}>{r.category || '—'}</td>
+                    <td>
+                      <PriorityBadge priority={r.priority} />
+                    </td>
+                    <td>{r.feedback || '—'}</td>
+                    <td className="reason">{r.reason || '—'}</td>
+                    <td>
+                      <CRMStatusBadge status={r.crm_status} />
+                    </td>
+                    <td>{r.rtom_area || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {filteredSocialLeads.length === 0 && (
+              <div className="empty">
+                No leads stored yet for <strong>{activeSocialPlatform}</strong>. Incoming leads
+                from {activeSocialPlatform} will be saved automatically with their arrival
+                timestamp.
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* ── Weekly Excel Upload Section ── */}
         <form onSubmit={analyze} className="panel">
-          <div className="sectiontitle">Select campaign category</div>
+          <div className="sectiontitle">Select campaign category (Excel Workbook)</div>
           <div className="categorygrid">
             {categoryDefs.map((d) => {
               const I = d.icon;
@@ -331,7 +469,7 @@ export default function App() {
                   className={'category ' + (category === d.key ? 'active' : '')}
                   onClick={() => {
                     setCategory(d.key);
-                    reset();
+                    resetExcel();
                   }}
                 >
                   <I size={22} />
@@ -341,9 +479,7 @@ export default function App() {
             })}
           </div>
 
-          <div className="sectiontitle mt">
-            Upload weekly Excel workbook or sync live webhook leads
-          </div>
+          <div className="sectiontitle mt">Upload weekly Excel workbook</div>
           <label className="dropzone">
             <UploadCloud size={30} />
             <span className="filetitle">
@@ -365,63 +501,10 @@ export default function App() {
             <span className="subtle">
               Only qualified leads will appear in the downloadable file.
             </span>
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => fetchWebhookLeads(false)}
-                disabled={loadingWebhook}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '10px 14px',
-                  borderRadius: '10px',
-                  border: '1px solid #cbd5e1',
-                  background: '#ffffff',
-                  color: '#0f172a',
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <RefreshCw size={16} style={{ flexShrink: 0 }} />
-                <span>{loadingWebhook ? 'Syncing Webhook…' : 'Sync Webhook Leads'}</span>
-              </button>
-              <button
-                type="submit"
-                disabled={busy || !file}
-                className="primary"
-              >
-                <Search size={17} />
-                {busy ? 'Analyzing…' : 'Find Top Leads'}
-              </button>
-            </div>
-          </div>
-
-          <div
-            style={{
-              marginTop: '12px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '8px',
-              fontSize: '0.875rem',
-            }}
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <Radio size={15} />
-              <strong>Meta Webhook Feed:</strong>{' '}
-              {webhookLeads.length > 0
-                ? `${webhookLeads.length} live webhook lead(s) received`
-                : webhookStatus === 'live'
-                ? 'Connected — waiting for incoming Meta webhook leads'
-                : 'Endpoint ready on /api/webhook/facebook — waiting for live leads'}
-            </span>
-            {lastSyncedAt && (
-              <span className="subtle">Last checked: {lastSyncedAt}</span>
-            )}
+            <button type="submit" disabled={busy || !file} className="primary">
+              <Search size={17} />
+              {busy ? 'Analyzing…' : 'Find Top Leads'}
+            </button>
           </div>
 
           {error && (
@@ -432,38 +515,36 @@ export default function App() {
           )}
         </form>
 
-        {hasAnyTableData && (
+        {result && (
           <section className="panel results">
             <div className="resulthead">
               <div>
-                <div className="sectiontitle">Top lead results</div>
+                <div className="sectiontitle">Excel Top Lead Results</div>
                 <p className="subtle">
-                  Includes Excel analysis results and live Meta webhook leads.
+                  Qualified leads from uploaded workbook with RTOM mapping and CRM status.
                 </p>
               </div>
-              {result && (
-                <button className="download" onClick={download}>
-                  <Download size={18} /> Download Excel
-                </button>
-              )}
+              <button className="download" onClick={download}>
+                <Download size={18} /> Download Excel
+              </button>
             </div>
 
             <div className="metrics">
               <div>
-                <small>Rows / webhook leads</small>
-                <strong>{totalAnalyzedDisplay}</strong>
+                <small>Rows analyzed</small>
+                <strong>{result.total_rows ?? 0}</strong>
               </div>
               <div>
                 <small>Unique leads</small>
-                <strong>{(result?.unique_rows ?? 0) + webhookLeads.length}</strong>
+                <strong>{result.unique_rows ?? 0}</strong>
               </div>
               <div className="topmetric">
                 <small>Top leads selected</small>
-                <strong>{topLeadsDisplay}</strong>
+                <strong>{result.top_leads ?? 0}</strong>
               </div>
               <div>
                 <small>Not selected</small>
-                <strong>{result?.excluded_rows ?? 0}</strong>
+                <strong>{result.excluded_rows ?? 0}</strong>
               </div>
             </div>
 
@@ -480,14 +561,14 @@ export default function App() {
                 aria-label="Search results"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search customer, phone, feedback, webhook source…"
+                placeholder="Search customer, phone, priority, CRM status, RTOM…"
               />
               <select
                 aria-label="Filter worksheet"
                 value={sheet}
                 onChange={(e) => setSheet(e.target.value)}
               >
-                <option value="all">All sources / sheets</option>
+                <option value="all">All worksheets</option>
                 {sheets.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -513,28 +594,39 @@ export default function App() {
                         {columns.map((c) => (
                           <th key={c}>{c}</th>
                         ))}
+                        <th>Priority</th>
                         <th>Why Top Lead?</th>
+                        <th>CRM Status</th>
                       </>
                     ) : (
                       <>
-                        <th>Source</th>
+                        <th>Sheet</th>
                         <th>Name</th>
                         <th>Phone</th>
+                        <th>Priority</th>
                         <th>Original feedback</th>
                         <th>Why Top Lead?</th>
+                        <th>CRM Status</th>
+                        <th>RTOM Area</th>
                       </>
                     )}
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((r, i) => (
+                  {shownExcel.map((r, i) => (
                     <tr key={r.id || `${r.sheet}-${r.row}-${i}`}>
                       {showOriginal ? (
                         <>
                           {columns.map((c) => (
                             <td key={c}>{r.original?.[c] || '—'}</td>
                           ))}
+                          <td>
+                            <PriorityBadge priority={r.priority} />
+                          </td>
                           <td className="reason">{r.reason}</td>
+                          <td>
+                            <CRMStatusBadge status={r.crm_status} />
+                          </td>
                         </>
                       ) : (
                         <>
@@ -543,33 +635,33 @@ export default function App() {
                           </td>
                           <td>{r.name}</td>
                           <td className="mono">{r.phone || '—'}</td>
+                          <td>
+                            <PriorityBadge priority={r.priority} />
+                          </td>
                           <td>{r.feedback || '—'}</td>
                           <td className="reason">{r.reason}</td>
+                          <td>
+                            <CRMStatusBadge status={r.crm_status} />
+                          </td>
+                          <td>{r.rtom_area || '—'}</td>
                         </>
                       )}
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {shown.length === 0 && (
-                <div className="empty">
-                  No leads match this filter. If no top leads were found, review
-                  source feedback and qualification criteria.
-                </div>
-              )}
             </div>
 
             <p className="fineprint">
-              <CheckCircle2 size={14} /> Results use separate evidence-based
-              rules per category across uploaded Excel files and Meta webhook
-              leads.
+              <CheckCircle2 size={14} /> Results use evidence-based AI/rule qualification
+              per category with CRM integration.
             </p>
           </section>
         )}
 
         <footer>
-          SLT Lead Qualification MVP · Local processing · Review AI/rule
-          recommendations before contacting customers
+          SLT Lead Qualification · Social Media-to-CRM Integration ·
+          AI Enablement Platform · Review recommendations before contacting customers
         </footer>
       </main>
     </div>

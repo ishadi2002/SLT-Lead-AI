@@ -19,6 +19,26 @@ BACKUP_MODEL = "gemini-2.5-flash-lite"
 
 _GEMINI_DISABLED = False
 
+# Explicit non-converting / low-intent signals that should not pass as strict Top Leads
+STRICT_DISQUALIFIER_PATTERNS = [
+    r"\bnot\s+interest(?:ed)?\b",
+    r"\bgov(?:ernment|enrment)?\s*uni(?:versity)?\b",
+    r"\bapplied\s+for\s+visa\b",
+    r"\bnot\s+on\s+wtsp\b",
+    r"\bnumber\s+is\s+not\s+on\s+wtsp\b",
+    r"\bproblem\s+with\s+the\s+class(?:es)?\s+time\b",
+    r"\b(?:only\s+looking\s+for|requested\s+only)\s+details\b",
+    r"\balready\s+registered\b",
+    r"\bregistered\s+elsewhere\b",
+]
+
+
+def _has_strict_disqualifier(text: str) -> bool:
+    if not text:
+        return False
+    lowered = text.lower()
+    return any(re.search(pattern, lowered) for pattern in STRICT_DISQUALIFIER_PATTERNS)
+
 
 @lru_cache(maxsize=2)
 def get_model(model_name: str = PRIMARY_MODEL):
@@ -48,9 +68,12 @@ EDUCATION category
   Score 70  → will register, ready to register, intends to apply, transcripts submitted, NVQ/AL
               eligibility with clear course interest, top-up degree interest.
   Score 50  → answered call with specific course interest (CAIT/HND/UH/Hertfordshire), next-intake inquiry,
-              callback requested for counselling.
-  Score 20  → details sent via WhatsApp only, or call was not answered.
-  Score 0   → not interested, wrong number, job inquiry, school-age student, Masters or Management degree inquiry, already registered/enrolled elsewhere (other university/course), or already registered at SLT.
+              callback requested for counselling (ONLY if genuine enrollment intent exists).
+  Score 20  → details sent via WhatsApp only, requested only details / just looking for details, or call was not answered.
+  Score 0   → not interested, wrong number, job inquiry, school-age student, Masters or Management degree inquiry,
+              already applied for government university (gov uni applied), applied for visa / going abroad,
+              class time duration conflict, busy / number not on WhatsApp,
+              already registered/enrolled elsewhere (other university/course), or already registered at SLT.
 
 BUSINESS category
   Score 90  → payment collected, deposit paid, application submitted, order confirmed, contract signed.
@@ -67,7 +90,7 @@ BROADBAND category
 GLOBAL RULES (all categories)
 - If feedback contains BOTH positive AND negative signals → score 25, disposition "Manual Review - Conflicting Evidence", selected false.
 - If feedback contains undecided/callback language (call back later, will decide, need to ask family, will inform) WITHOUT a confirmed payment → score 35, disposition "Follow-up Required", selected false.
-- If the lead already has the service or registered at another institute → score 0, selected false.
+- If the lead already has the service or registered at another institute, applied for a government university, applied for a visa, or only asked for details without enrollment intent → score 0, selected false.
 - If potential_level is "L" or "Rejected" → score 0, selected false (unless confirmed payment).
 - Leads with score >= 50 are SELECTED (selected: true).
 - Leads with score < 50 are NOT selected (selected: false).
@@ -85,7 +108,7 @@ OUTPUT FORMAT — reply only with this JSON object:
 """
 
 
-def _invoke_model(model_name: str, user_message: str) -> dict:
+def _invoke_model(model_name: str, user_message: str, combined_feedback: str = "") -> dict:
     model = get_model(model_name)
     if model is None:
         raise RuntimeError("Model unavailable")
@@ -105,6 +128,13 @@ def _invoke_model(model_name: str, user_message: str) -> dict:
 
     data["selected"] = bool(data["selected"])
     data["score"] = max(0, min(100, int(data["score"])))
+
+    if _has_strict_disqualifier(combined_feedback):
+        data["selected"] = False
+        data["score"] = 0
+        data["disposition"] = "Declined / Not Interested"
+        data["reason"] = "Excluded by strict top-lead filter due to disqualifying or low-intent feedback."
+
     return data
 
 
@@ -126,19 +156,17 @@ def _cached_gemini_call(category: str, sheet_name: str, call_status: str,
 
     # 1. Try Primary Model (gemini-2.5-flash)
     try:
-        return _invoke_model(PRIMARY_MODEL, user_message)
+        return _invoke_model(PRIMARY_MODEL, user_message, combined_feedback)
     except Exception as primary_exc:
         logger.warning("%s failed (%s) — trying %s", PRIMARY_MODEL, primary_exc, BACKUP_MODEL)
 
     # 2. Try Fast Backup Model (gemini-2.5-flash-lite)
     try:
-        return _invoke_model(BACKUP_MODEL, user_message)
+        return _invoke_model(BACKUP_MODEL, user_message, combined_feedback)
     except Exception as backup_exc:
-        err_msg = str(backup_exc).lower()
         logger.warning("%s also failed (%s) — falling back to rules.", BACKUP_MODEL, backup_exc)
-        if any(k in err_msg for k in ("429", "quota", "rate", "api_key", "invalid", "permission", "403", "400", "404", "deadline")):
-            _GEMINI_DISABLED = True
-            logger.warning("Circuit breaker tripped: switching to fast rule engine for remaining rows.")
+        _GEMINI_DISABLED = True
+        logger.warning("Circuit breaker tripped: switching to fast rule engine for remaining rows.")
         return None
 
 
