@@ -1,12 +1,5 @@
-node_modules/
-.venv/
-venv/
-__pycache__/
-*.xlsx
-.DS_Store
-.env
+﻿.env
 *.env
-lead_dedup_registry.json
-
-*.db
-backend/slt_leads.db
+.venv/
+node_modules/
+frontend/node_modules/

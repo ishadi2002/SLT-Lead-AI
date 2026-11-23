@@ -1,0 +1,729 @@
+{
+  "lgid:dedup_webhook_lead_999": {
+    "name": "Dinesh Chandimal",
+    "phone": "0773334445",
+    "email": "dinesh.cricket@test.com",
+    "leadgen_id": "dedup_webhook_lead_999",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-6C3FC2FF",
+      "crm_response": {
+        "mock": true,
+        "reference": "CRM-MOCK-6C3FC2FF"
+      },
+      "error": null
+    },
+    "processed_at": "2026-11-22T04:28:55.194898+00:00"
+  },
+  "phone:94773334445": {
+    "name": "Dinesh Chandimal",
+    "phone": "0773334445",
+    "email": "dinesh.cricket@test.com",
+    "leadgen_id": "dedup_webhook_lead_999",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-6C3FC2FF",
+      "crm_response": {
+        "mock": true,
+        "reference": "CRM-MOCK-6C3FC2FF"
+      },
+      "error": null
+    },
+    "processed_at": "2026-11-22T04:28:55.194898+00:00"
+  },
+  "email:dinesh.cricket@test.com": {
+    "name": "Dinesh Chandimal",
+    "phone": "0773334445",
+    "email": "dinesh.cricket@test.com",
+    "leadgen_id": "dedup_webhook_lead_999",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-6C3FC2FF",
+      "crm_response": {
+        "mock": true,
+        "reference": "CRM-MOCK-6C3FC2FF"
+      },
+      "error": null
+    },
+    "processed_at": "2026-11-22T04:28:55.194898+00:00"
+  },
+  "phone:94767000305": {
+    "name": "Hiran Kanishka",
+    "phone": "+94767000305",
+    "email": "hiran@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-17362914"
+    },
+    "processed_at": "2026-11-22T04:48:51.108913+00:00"
+  },
+  "email:hiran@example.com": {
+    "name": "Hiran Kanishka",
+    "phone": "+94767000305",
+    "email": "hiran@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-17362914"
+    },
+    "processed_at": "2026-11-22T04:48:51.108913+00:00"
+  },
+  "phone:94759655850": {
+    "name": "Deshapriya Sarath",
+    "phone": "+94759655850",
+    "email": "deshapriya@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-4F1B8C6B"
+    },
+    "processed_at": "2026-11-22T04:48:51.115475+00:00"
+  },
+  "email:deshapriya@example.com": {
+    "name": "Deshapriya Sarath",
+    "phone": "+94759655850",
+    "email": "deshapriya@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-4F1B8C6B"
+    },
+    "processed_at": "2026-11-22T04:48:51.115475+00:00"
+  },
+  "phone:94777614949": {
+    "name": "Faz Mw",
+    "phone": "+94777614949",
+    "email": "faz@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-F845EF05"
+    },
+    "processed_at": "2026-11-22T04:48:51.346158+00:00"
+  },
+  "email:faz@example.com": {
+    "name": "Faz Mw",
+    "phone": "+94777614949",
+    "email": "faz@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-F845EF05"
+    },
+    "processed_at": "2026-11-22T04:48:51.346158+00:00"
+  },
+  "phone:94759357357": {
+    "name": "Rayan Lakruwan",
+    "phone": "+94759357357",
+    "email": "rayan@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-CB1AFDDE"
+    },
+    "processed_at": "2026-11-22T04:48:51.352452+00:00"
+  },
+  "email:rayan@example.com": {
+    "name": "Rayan Lakruwan",
+    "phone": "+94759357357",
+    "email": "rayan@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-CB1AFDDE"
+    },
+    "processed_at": "2026-11-22T04:48:51.352452+00:00"
+  },
+  "phone:94766814324": {
+    "name": "Poorni Fonseka",
+    "phone": "+94766814324",
+    "email": "poorni@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-BF0AD878"
+    },
+    "processed_at": "2026-11-22T04:48:51.745625+00:00"
+  },
+  "email:poorni@example.com": {
+    "name": "Poorni Fonseka",
+    "phone": "+94766814324",
+    "email": "poorni@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-BF0AD878"
+    },
+    "processed_at": "2026-11-22T04:48:51.745625+00:00"
+  },
+  "phone:94713065617": {
+    "name": "Savija Rumeth",
+    "phone": "+94713065617",
+    "email": "savija@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-4E1D70A2"
+    },
+    "processed_at": "2026-11-22T04:48:51.764221+00:00"
+  },
+  "email:savija@example.com": {
+    "name": "Savija Rumeth",
+    "phone": "+94713065617",
+    "email": "savija@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-4E1D70A2"
+    },
+    "processed_at": "2026-11-22T04:48:51.764221+00:00"
+  },
+  "phone:94770263276": {
+    "name": "Dilshan Bandara",
+    "phone": "+94770263276",
+    "email": "dilshan@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-CE11F630"
+    },
+    "processed_at": "2026-11-22T04:48:51.781415+00:00"
+  },
+  "email:dilshan@example.com": {
+    "name": "Dilshan Bandara",
+    "phone": "+94770263276",
+    "email": "dilshan@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-CE11F630"
+    },
+    "processed_at": "2026-11-22T04:48:51.781415+00:00"
+  },
+  "phone:94707800860": {
+    "name": "Nipuna Jeewantha",
+    "phone": "+94707800860",
+    "email": "nipuna@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-A0F27719"
+    },
+    "processed_at": "2026-11-22T04:48:51.804511+00:00"
+  },
+  "email:nipuna@example.com": {
+    "name": "Nipuna Jeewantha",
+    "phone": "+94707800860",
+    "email": "nipuna@example.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-A0F27719"
+    },
+    "processed_at": "2026-11-22T04:48:51.804511+00:00"
+  },
+  "phone:94771234567": {
+    "name": "Kasun Perera",
+    "phone": "0771234567",
+    "email": "",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-D9DEDCC2",
+      "crm_response": {
+        "mock": true,
+        "reference": "CRM-MOCK-D9DEDCC2"
+      },
+      "error": null
+    },
+    "processed_at": "2026-11-23T07:53:45.531116+00:00"
+  },
+  "phone:94778446666": {
+    "name": "SABRY IFTHIKAR AHMED",
+    "phone": "+94778446666",
+    "email": "alliedint@eureka.lk",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-3B768A26"
+    },
+    "processed_at": "2026-11-23T07:54:58.276286+00:00"
+  },
+  "email:alliedint@eureka.lk": {
+    "name": "SABRY IFTHIKAR AHMED",
+    "phone": "+94778446666",
+    "email": "alliedint@eureka.lk",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-3B768A26"
+    },
+    "processed_at": "2026-11-23T07:54:58.276286+00:00"
+  },
+  "phone:94771513353": {
+    "name": "Nihal Perera",
+    "phone": "+94771513353",
+    "email": "nihalnihalp@yahoo.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-0BA130AE"
+    },
+    "processed_at": "2026-11-23T07:54:58.279758+00:00"
+  },
+  "email:nihalnihalp@yahoo.com": {
+    "name": "Nihal Perera",
+    "phone": "+94771513353",
+    "email": "nihalnihalp@yahoo.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-0BA130AE"
+    },
+    "processed_at": "2026-11-23T07:54:58.279758+00:00"
+  },
+  "phone:94712298959": {
+    "name": "H.N.Manith Dulnim | official |",
+    "phone": "+94712298959",
+    "email": "hn.manithdulnimacc.1@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-210E2120"
+    },
+    "processed_at": "2026-11-23T07:54:58.282451+00:00"
+  },
+  "email:hn.manithdulnimacc.1@gmail.com": {
+    "name": "H.N.Manith Dulnim | official |",
+    "phone": "+94712298959",
+    "email": "hn.manithdulnimacc.1@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-210E2120"
+    },
+    "processed_at": "2026-11-23T07:54:58.282451+00:00"
+  },
+  "phone:94766932953": {
+    "name": "Malaka Isuru",
+    "phone": "+94766932953",
+    "email": "isuruabewardena@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-B102B148"
+    },
+    "processed_at": "2026-11-23T07:55:28.545073+00:00"
+  },
+  "email:isuruabewardena@gmail.com": {
+    "name": "Malaka Isuru",
+    "phone": "+94766932953",
+    "email": "isuruabewardena@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-B102B148"
+    },
+    "processed_at": "2026-11-23T07:55:28.545073+00:00"
+  },
+  "phone:94773408733": {
+    "name": "Duminda Wijesekara",
+    "phone": "+94773408733",
+    "email": "wijayaholding.db@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-50CB9374"
+    },
+    "processed_at": "2026-11-23T07:55:28.547209+00:00"
+  },
+  "email:wijayaholding.db@gmail.com": {
+    "name": "Duminda Wijesekara",
+    "phone": "+94773408733",
+    "email": "wijayaholding.db@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-50CB9374"
+    },
+    "processed_at": "2026-11-23T07:55:28.547209+00:00"
+  },
+  "phone:94718998223": {
+    "name": "Tharanga Liyana Arachchi",
+    "phone": "+94718998223",
+    "email": "liyanarachchi77@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-5231BF4D"
+    },
+    "processed_at": "2026-11-23T07:55:28.550514+00:00"
+  },
+  "email:liyanarachchi77@gmail.com": {
+    "name": "Tharanga Liyana Arachchi",
+    "phone": "+94718998223",
+    "email": "liyanarachchi77@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-5231BF4D"
+    },
+    "processed_at": "2026-11-23T07:55:28.550514+00:00"
+  },
+  "phone:94713135306": {
+    "name": "Kosala Deshan",
+    "phone": "+94713135306",
+    "email": "kosala.deshan@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-6760F777"
+    },
+    "processed_at": "2026-11-23T07:55:28.553677+00:00"
+  },
+  "email:kosala.deshan@gmail.com": {
+    "name": "Kosala Deshan",
+    "phone": "+94713135306",
+    "email": "kosala.deshan@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-6760F777"
+    },
+    "processed_at": "2026-11-23T07:55:28.553677+00:00"
+  },
+  "phone:94763615705": {
+    "name": "Pulsara Sandeepa",
+    "phone": "+94763615705",
+    "email": "pulsarasandeepa@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-FD25EBBA"
+    },
+    "processed_at": "2026-11-23T07:55:28.555805+00:00"
+  },
+  "email:pulsarasandeepa@gmail.com": {
+    "name": "Pulsara Sandeepa",
+    "phone": "+94763615705",
+    "email": "pulsarasandeepa@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-FD25EBBA"
+    },
+    "processed_at": "2026-11-23T07:55:28.555805+00:00"
+  },
+  "phone:94777696076": {
+    "name": "Carlyle Eranga Uduwawala",
+    "phone": "+94777696076",
+    "email": "eranga_uduwawala@yahoo.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-8C7E6D60"
+    },
+    "processed_at": "2026-11-23T07:55:28.558433+00:00"
+  },
+  "email:eranga_uduwawala@yahoo.com": {
+    "name": "Carlyle Eranga Uduwawala",
+    "phone": "+94777696076",
+    "email": "eranga_uduwawala@yahoo.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-8C7E6D60"
+    },
+    "processed_at": "2026-11-23T07:55:28.558433+00:00"
+  },
+  "phone:94778455346": {
+    "name": "Nashaz Mohomad",
+    "phone": "+94778455346",
+    "email": "m.nashas@yahoo.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-FC3B3DB6"
+    },
+    "processed_at": "2026-11-23T07:55:28.560841+00:00"
+  },
+  "email:m.nashas@yahoo.com": {
+    "name": "Nashaz Mohomad",
+    "phone": "+94778455346",
+    "email": "m.nashas@yahoo.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-FC3B3DB6"
+    },
+    "processed_at": "2026-11-23T07:55:28.560841+00:00"
+  },
+  "phone:94772981126": {
+    "name": "Lalith Kariyawasam",
+    "phone": "+94772981126",
+    "email": "lalithkari@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-F31E8FE3"
+    },
+    "processed_at": "2026-11-23T07:55:28.563325+00:00"
+  },
+  "email:lalithkari@gmail.com": {
+    "name": "Lalith Kariyawasam",
+    "phone": "+94772981126",
+    "email": "lalithkari@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-F31E8FE3"
+    },
+    "processed_at": "2026-11-23T07:55:28.563325+00:00"
+  },
+  "phone:94779069306": {
+    "name": "Kanchana Mahesh",
+    "phone": "+94779069306",
+    "email": "kanchanavd@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-9E34233A"
+    },
+    "processed_at": "2026-11-23T07:55:28.565189+00:00"
+  },
+  "email:kanchanavd@gmail.com": {
+    "name": "Kanchana Mahesh",
+    "phone": "+94779069306",
+    "email": "kanchanavd@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-9E34233A"
+    },
+    "processed_at": "2026-11-23T07:55:28.565189+00:00"
+  },
+  "phone:94779145514": {
+    "name": "Chandana Bgs",
+    "phone": "+94779145514",
+    "email": "chandanabandarigoda@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-EDA8735E"
+    },
+    "processed_at": "2026-11-23T07:55:28.567429+00:00"
+  },
+  "email:chandanabandarigoda@gmail.com": {
+    "name": "Chandana Bgs",
+    "phone": "+94779145514",
+    "email": "chandanabandarigoda@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-EDA8735E"
+    },
+    "processed_at": "2026-11-23T07:55:28.567429+00:00"
+  },
+  "phone:94701328216": {
+    "name": "Navodya Thathsara",
+    "phone": "+94701328216",
+    "email": "Navodyathathsara860@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-A544DE8A"
+    },
+    "processed_at": "2026-11-23T07:55:28.569664+00:00"
+  },
+  "email:navodyathathsara860@gmail.com": {
+    "name": "Navodya Thathsara",
+    "phone": "+94701328216",
+    "email": "Navodyathathsara860@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-A544DE8A"
+    },
+    "processed_at": "2026-11-23T07:55:28.569664+00:00"
+  },
+  "phone:94772650690": {
+    "name": "Chathuranga Sanath",
+    "phone": "+94772650690",
+    "email": "chathuranga.sanath@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-2C673F16"
+    },
+    "processed_at": "2026-11-23T07:55:28.572114+00:00"
+  },
+  "email:chathuranga.sanath@gmail.com": {
+    "name": "Chathuranga Sanath",
+    "phone": "+94772650690",
+    "email": "chathuranga.sanath@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-2C673F16"
+    },
+    "processed_at": "2026-11-23T07:55:28.572114+00:00"
+  },
+  "phone:94773586565": {
+    "name": "Naseem Mohamed",
+    "phone": "+94773586565",
+    "email": "naseem1974@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-21898951"
+    },
+    "processed_at": "2026-11-23T07:55:28.576535+00:00"
+  },
+  "email:naseem1974@gmail.com": {
+    "name": "Naseem Mohamed",
+    "phone": "+94773586565",
+    "email": "naseem1974@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-21898951"
+    },
+    "processed_at": "2026-11-23T07:55:28.576535+00:00"
+  },
+  "phone:94778823215": {
+    "name": "Nuwan Gamage",
+    "phone": "+94778823215",
+    "email": "nuwangamagephotos@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-33B8C195"
+    },
+    "processed_at": "2026-11-23T07:55:28.583227+00:00"
+  },
+  "email:nuwangamagephotos@gmail.com": {
+    "name": "Nuwan Gamage",
+    "phone": "+94778823215",
+    "email": "nuwangamagephotos@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-33B8C195"
+    },
+    "processed_at": "2026-11-23T07:55:28.583227+00:00"
+  },
+  "phone:94775551234": {
+    "name": "Saman Kumara",
+    "phone": "0775551234",
+    "email": "",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-D3D484E0",
+      "crm_response": {
+        "mock": true,
+        "reference": "CRM-MOCK-D3D484E0"
+      },
+      "error": null
+    },
+    "processed_at": "2026-11-23T09:31:40.858087+00:00"
+  },
+  "phone:94712345678": {
+    "name": "Tharindu Silva",
+    "phone": "0712345678",
+    "email": "",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-D8643D82",
+      "crm_response": {
+        "mock": true,
+        "reference": "CRM-MOCK-D8643D82"
+      },
+      "error": null
+    },
+    "processed_at": "2026-11-23T09:34:31.033164+00:00"
+  },
+  "phone:94769876543": {
+    "name": "Kavindi Jayawardena",
+    "phone": "0769876543",
+    "email": "",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-3B814319",
+      "crm_response": {
+        "mock": true,
+        "reference": "CRM-MOCK-3B814319"
+      },
+      "error": null
+    },
+    "processed_at": "2026-11-23T09:34:31.047448+00:00"
+  },
+  "phone:94709998877": {
+    "name": "Test Unqualified User",
+    "phone": "0709998877",
+    "email": "ishadirathnayaka08@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "unqualified",
+      "lead_reference": null
+    },
+    "processed_at": "2026-11-23T09:46:51.667186+00:00"
+  },
+  "email:ishadirathnayaka08@gmail.com": {
+    "name": "Test Unqualified User",
+    "phone": "0709998877",
+    "email": "ishadirathnayaka08@gmail.com",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "unqualified",
+      "lead_reference": null
+    },
+    "processed_at": "2026-11-23T09:46:51.667186+00:00"
+  },
+  "phone:94771112223": {
+    "name": "Test FB",
+    "phone": "0771112223",
+    "email": "",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-A0E5F573",
+      "crm_response": {
+        "mock": true,
+        "reference": "CRM-MOCK-A0E5F573"
+      },
+      "error": null
+    },
+    "processed_at": "2026-11-23T09:53:47.455400+00:00"
+  },
+  "phone:94712223334": {
+    "name": "Test IG",
+    "phone": "0712223334",
+    "email": "",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "unqualified",
+      "lead_reference": null
+    },
+    "processed_at": "2026-11-23T09:53:47.475157+00:00"
+  },
+  "phone:94763334445": {
+    "name": "Test LI",
+    "phone": "0763334445",
+    "email": "",
+    "leadgen_id": "",
+    "outcome": {
+      "status": "created",
+      "lead_reference": "CRM-MOCK-08EC3D5F",
+      "crm_response": {
+        "mock": true,
+        "reference": "CRM-MOCK-08EC3D5F"
+      },
+      "error": null
+    },
+    "processed_at": "2026-11-23T09:53:47.488674+00:00"
+  }
+}
