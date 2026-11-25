@@ -6,3 +6,7 @@ __pycache__/
 .DS_Store
 .env
 *.env
+lead_dedup_registry.json
+
+*.db
+backend/slt_leads.db

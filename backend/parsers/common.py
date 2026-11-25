@@ -235,3 +235,8 @@ def collect_feedback(record, extra_cols=None):
             values.append(text)
 
     return " | ".join(values)
+
+
+def find_feedback_column(record, category=""):
+    """Compatibility helper for locating/aggregating feedback text."""
+    return collect_feedback(record)

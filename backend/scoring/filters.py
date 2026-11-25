@@ -10,7 +10,7 @@ NEGATIVE = (
     r'|no\s+(?:need|requirement|interest)'
     r'|don.t\s+(?:need|want)'
     r'|not\s+requested|didn.t\s+request|did\s+not\s+request'
-    r'|wrong\s+number|invalid\s+number'
+    r'|wrong\s+number|invalid\s+number|ringing\s+not\s+answered'
     r'|cancelled|canceled|mistakenly'
     r'|not\s+our\s+requirement|distant\s+issue'
     r'|epa\s+kiwwa|kemathi\s+n[ae]|ganan\s+wadi)\b'
@@ -61,27 +61,43 @@ def check_hard_exclusions(category, fb, extra, call, p_level):
     call_lower = str(call or '').strip().lower()
     fb_clean = str(fb or '').strip()
     extra_clean = str(extra or '').strip()
-    combined_notes = f"{fb_clean} {extra_clean}".strip()
+    combined_notes = f"{fb_clean} {extra_clean} {call_lower}".strip()
     combined_lower = combined_notes.lower()
 
-    # 1. Explicit Rejected or Low potential level marked by agent
-    if p_level_upper in {"REJECTED", "L", "LOW", "POTENTIAL LEVEL"}:
-        if not hit(combined_lower, r'\b(?:payment|paid|deposit|will\s+register|ready\s+to\s+register|transcripts?\s+(?:sent|submitted))\b'):
+    # 1. Negative or declined feedback without positive evidence
+    if hit(combined_lower, NEGATIVE):
+        has_pos = hit(
+            combined_lower,
+            r'\b(?:registered|registration|course\s+fee\s+paid|paid|payment|deposit|enrolled'
+            r'|will\s+register|ready\s+to\s+register|will\s+apply|wants?\s+to\s+register'
+            r'|applied|application|order|advance'
+            r'|quotation|quote|proposal|site\s+survey|feasibility|meeting|visit'
+            r'|dia|vpn|pabx|ftth|ffth|fth|fttb|fiber|fibre|leased\s+line|peotv|connection)\b'
+        )
+        if not has_pos:
+            return False, 0, "Excluded: Negative or declined customer feedback", "Declined / Not Interested"
+
+    # 2. Explicit Rejected or Low potential level marked by agent
+    if p_level_upper in {"REJECTED", "POTENTIAL LEVEL"}:
+        if not hit(combined_lower, r'\b(?:payment|paid|deposit|will\s+register|ready\s+to\s+register|transcripts?\s+(?:sent|submitted)|applied|application|order)\b'):
+            return False, 0, f"Excluded: Marked as '{p_level_upper}' by agent", "Declined / Not Interested"
+    elif p_level_upper in {"L", "LOW"}:
+        if not hit(combined_lower, r'\b(?:payment|paid|deposit|will\s+register|ready\s+to\s+register|transcripts?\s+(?:sent|submitted)|applied|application|order|ff?tth|fiber|fibre)\b'):
             return False, 0, f"Excluded: Marked as '{p_level_upper}' by agent", "Declined / Not Interested"
 
-    # 2. Education-specific invalid leads (Masters, Management, Job, Other Uni, Already registered)
+    # 3. Education-specific invalid leads (Masters, Management, Job, Other Uni, Already registered)
     if category == "education":
         if hit(combined_lower, EDU_MISMATCH):
-            return False, 0, "Excluded: Not a suitable or available SLT education lead", "Declined / Not Interested"
+            return False, 0, "Excluded: Not a suitable or available SLT education lead", "Not a suitable education lead"
 
         if hit(combined_lower, r'\b(?:registered\s+to\s+cait|registered\s+to\s+hnd|registered\s+to\s+uh)\b'):
             return False, 0, "Already registered at SLT", "Already completed"
 
-    # 3. Completely empty feedback & remarks
+    # 4. Completely empty feedback & remarks
     if not combined_notes and p_level_upper != "H":
         return False, 0, "No customer feedback recorded", "No feedback evidence"
 
-    # 4. Call was Not Answered / Busy / Hangup / Switched off without positive follow-up
+    # 5. Call was Not Answered / Busy / Hangup / Switched off without positive follow-up
     if call_lower in UNANSWERED_STATUSES or hit(combined_lower, r'^(?:ringing\s+(?:but\s+)?not\s+answered|mobile\s+(?:is\s+)?(?:not\s+responded|switched\s+off)|number\s+is\s+busy|line\s+busy|no\s+response|sent\s+details\s+via\s+(?:whatsapp|wtsp|watsapp))[\s.,]*$'):
         strong_follow_up = hit(
             combined_lower,

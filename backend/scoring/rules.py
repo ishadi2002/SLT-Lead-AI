@@ -53,7 +53,7 @@ def _rule_evaluate_education(text, course_tag, has_real_feedback):
 
     tag = f' ({course_tag})' if course_tag else ''
 
-    if hit(text, r'\b(?:registration\s+(?:confirmed|completed|done)|course\s+fee\s+paid|paid|14\s+payment|next\s+week\s+payment|deposit|register(?:ed)?\s+for\s+new\s+batch|enrolled|admission\s+confirmed)\b'):
+    if hit(text, r'\b(?:registered|registration\s+(?:confirmed|completed|done)|course\s+fee\s+paid|paid|14\s+payment|next\s+week\s+payment|deposit|register(?:ed)?\s+for\s+new\s+batch|enrolled|admission\s+confirmed)\b'):
         return True, 90, f'Highest Priority: Customer made a payment or confirmed admission{tag}', 'Potential Lead'
 
     if hit(text, r'\b(?:will\s+register|ready\s+to\s+register|will\s+apply|wants?\s+to\s+register|visiting\s+campus\s+to\s+register|coming\s+for\s+registration|enrolling\s+next\s+batch|joining\s+next\s+batch|join\s+the\s+next\s+batch|will\s+join\s+next\s+intake)\b'):
@@ -71,11 +71,11 @@ def _rule_evaluate_education(text, course_tag, has_real_feedback):
     if has_eligibility:
         return False, 30, 'Eligibility noted (NVQ/AL/Staff): Pending course selection', 'Follow-up Required'
 
+    if hit(text, r'\b(?:next\s+intake|march\s+intake|october\s+intake|weekend\s+batch|evening\s+batch|intake\s+details|intake)\b'):
+        return True, 50, f'Customer inquired about upcoming intake / batch schedule{tag}', 'Potential Lead'
+
     if has_real_feedback and hit(text, r'\b(?:interested\s+in|looking\s+for|seeking|applying\s+for|inquired\s+about|wants?\s+(?:to\s+do|to\s+join|details)|request(?:ed)?\s+(?:for\s+)?(?:hnd|cait|uh|degree|top[ -]?up|foundation)|weekend\s+batch|online\s+course)\b'):
         return True, 50, f'Customer expressed specific course interest{tag}', 'Potential Lead'
-
-    if hit(text, r'\b(?:next\s+intake|march\s+intake|october\s+intake|weekend\s+batch|evening\s+batch|intake\s+details)\b'):
-        return True, 50, f'Customer inquired about upcoming intake / batch schedule{tag}', 'Potential Lead'
 
     if hit(text, r'\b(?:callback\s+requested|call\s+back|asked\s+to\s+call|call\s+tomorrow|call\s+after\s+\d+|wants\s+course\s+counselling)\b'):
         return True, 50, f'Callback requested for course counselling{tag}', 'Potential Lead'
@@ -113,7 +113,7 @@ def _rule_evaluate_business(text):
         r'|(?:upgrade|need\s+upgrade)\s+(?:bb|broadband|fiber|fibre)\s+package'
         r'|connection\s+requested)\b'
     ):
-        return True, 60, 'Specific enterprise connectivity / wiring inquiry or connection requested', 'Potential Lead'
+        return True, 50, 'Specific enterprise connectivity / wiring inquiry or connection requested', 'Potential Lead'
 
     return False, 0, '', 'Low intent / general inquiry excluded'
 
@@ -194,17 +194,24 @@ def rule_based_evaluate(category, feedback, extra, call_status, created_at,
     support_delta = 0
     base_flag_reason = ''
     if p_level == 'H':
-        if cat_score >= 40:
+        if cat_score > 0:
             support_delta = 10
             base_flag_reason = ' (High Potential Flag)'
-        elif has_real_feedback:
-            cat_score = 80
-            base_flag_reason = ' — Marked as High Potential Lead (H)'
+        else:
+            cat_score = 100
+            base_flag_reason = 'Marked as High Potential Lead (H)'
             cat_disp = 'Potential Lead'
     elif p_level == 'M':
-        if cat_score >= 45:
+        if cat_score > 0:
             support_delta = 5
             base_flag_reason = ' (Medium Potential Flag)'
+        else:
+            cat_score = 50
+            base_flag_reason = 'Marked as Medium Potential Lead (M)'
+            cat_disp = 'Potential Lead'
+    elif p_level == 'L':
+        if cat_score > 0:
+            support_delta = -5
 
     total_score = max(0, min(100, cat_score + support_delta))
     reason = f'{cat_reason}{base_flag_reason}'.strip()
