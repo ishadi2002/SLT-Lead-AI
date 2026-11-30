@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useMsal } from '@azure/msal-react';
 
-const BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8001';
+const BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
 
 const categoryDefs = [
   { key: 'education', name: 'Education', icon: GraduationCap },
@@ -65,13 +65,16 @@ export function SLTMobitelLogo() {
   );
 }
 
-function PriorityBadge({ priority }) {
-  if (!priority) return <span className="subtle">—</span>;
+function PriorityBadge({ priority, score }) {
+  if (!priority && score == null) return <span className="subtle">—</span>;
   const style = priorityColors[priority] || { bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' };
+  const hasScore = score !== null && score !== undefined && score !== '';
   return (
     <span
       style={{
-        display: 'inline-block',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '5px',
         padding: '2px 10px',
         borderRadius: '12px',
         fontSize: '0.78rem',
@@ -82,7 +85,12 @@ function PriorityBadge({ priority }) {
         whiteSpace: 'nowrap',
       }}
     >
-      {priority}
+      <span>{priority || 'Scored'}</span>
+      {hasScore && (
+        <span style={{ opacity: 0.85, fontWeight: 700 }}>
+          ({score})
+        </span>
+      )}
     </span>
   );
 }
@@ -559,7 +567,7 @@ export default function App() {
                     <td>{r.city || '—'}</td>
                     <td style={{ textTransform: 'capitalize' }}>{r.category || '—'}</td>
                     <td>
-                      <PriorityBadge priority={r.priority} />
+                      <PriorityBadge priority={r.priority} score={r.score ?? r.priority_score} />
                     </td>
                     <td>{r.feedback || '—'}</td>
                     <td className="reason">{r.reason || '—'}</td>
@@ -746,7 +754,7 @@ export default function App() {
                             <td key={c}>{r.original?.[c] || '—'}</td>
                           ))}
                           <td>
-                            <PriorityBadge priority={r.priority} />
+                            <PriorityBadge priority={r.priority} score={r.score ?? r.priority_score} />
                           </td>
                           <td className="reason">{r.reason}</td>
                           <td>
@@ -761,7 +769,7 @@ export default function App() {
                           <td>{r.name}</td>
                           <td className="mono">{r.phone || '—'}</td>
                           <td>
-                            <PriorityBadge priority={r.priority} />
+                            <PriorityBadge priority={r.priority} score={r.score ?? r.priority_score} />
                           </td>
                           <td>{r.feedback || '—'}</td>
                           <td className="reason">{r.reason}</td>
