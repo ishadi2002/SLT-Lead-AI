@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   UploadCloud,
   Download,
@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Clock,
 } from 'lucide-react';
+import { useMsal } from '@azure/msal-react';
 
 const BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8001';
 
@@ -43,7 +44,7 @@ const crmStatusColors = {
   'Skipped — Duplicate': { bg: '#e0e7ff', color: '#3730a3' },
 };
 
-function SLTMobitelLogo() {
+export function SLTMobitelLogo() {
   return (
     <svg
       viewBox="0 0 215 64"
@@ -108,6 +109,15 @@ function CRMStatusBadge({ status }) {
 }
 
 export default function App() {
+  const { accounts } = useMsal();
+  const account = accounts[0];
+  const userName = account?.name || '';
+  const userEmail = account?.username || '';
+  const initial = (userName || userEmail || '?').trim().charAt(0).toUpperCase();
+
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef(null);
+
   // SQLite Social Media Platform Tabs State
   const [activeSocialPlatform, setActiveSocialPlatform] = useState('Facebook');
   const [socialLeads, setSocialLeads] = useState([]);
@@ -130,6 +140,23 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [showOriginal, setShowOriginal] = useState(false);
   const [sheet, setSheet] = useState('all');
+
+  // Close the account menu when clicking anywhere outside it
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Local logout only: clears this app's login and shows the login popup again
+  const handleLogout = () => {
+    sessionStorage.clear();
+    window.location.reload();
+  };
 
   const fetchSocialLeadsFromDb = useCallback(async (platform, silent = false) => {
     if (!silent) setLoadingSocial(true);
@@ -271,6 +298,104 @@ export default function App() {
           <div className="subtle">Social Media-to-CRM Lead Integration · AI Enablement Platform</div>
         </div>
         <span className="topright">SQLITE DB · CRM INTEGRATION</span>
+
+        {account && (
+          <div
+            ref={accountMenuRef}
+            style={{ position: 'relative', flexShrink: 0, marginLeft: '12px' }}
+          >
+            <button
+              type="button"
+              onClick={() => setAccountMenuOpen((o) => !o)}
+              aria-label="Account menu"
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '50%',
+                border: 'none',
+                background: '#58B947',
+                color: '#ffffff',
+                fontWeight: 600,
+                fontSize: '0.95rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              {initial}
+            </button>
+
+            {accountMenuOpen && (
+              <div
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: '48px',
+                  minWidth: '240px',
+                  background: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  boxShadow: '0 10px 25px rgba(0, 0, 0, 0.15)',
+                  overflow: 'hidden',
+                  zIndex: 1000,
+                }}
+              >
+                <div
+                  style={{
+                    padding: '12px 16px',
+                    borderBottom: '1px solid #f1f5f9',
+                  }}
+                >
+                  {userName && (
+                    <div
+                      style={{
+                        fontSize: '0.9rem',
+                        fontWeight: 600,
+                        color: '#0f172a',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {userName}
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      fontSize: '0.78rem',
+                      color: '#64748b',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {userEmail}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = '#fef2f2')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '10px 16px',
+                    border: 'none',
+                    background: 'transparent',
+                    color: '#dc2626',
+                    fontSize: '0.9rem',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Logout
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </header>
 
       <main className="content">
