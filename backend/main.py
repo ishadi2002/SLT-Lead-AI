@@ -578,7 +578,7 @@ def health():
             "sdk_installed": gemini_sdk_ok,
             "api_key_set": gemini_key_set,
             "ready": gemini_model_ok,
-            "model": "gemini-2.5-flash" if gemini_model_ok else None,
+            "model": "gemini-3.0-flash" if gemini_model_ok else None,
             "fallback": "rule-based engine active" if not gemini_model_ok else None,
         },
         "crm_integration": {

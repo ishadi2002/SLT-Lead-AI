@@ -51,11 +51,11 @@ SLT-Lead-AI/
 
 
 
-1. Backend (FastAPI via Uvicorn on Port 8000)
-cd backend
-.\.venv\Scripts\Activate.ps1
-python -m uvicorn main:app --reload --port 8000
-
+1. Backend (FastAPI via Uvicorn on Port 8001)
+cd C:\Users\ishad\SLT-Lead-AI
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+.\backend\.venv\Scripts\Activate.ps1
+uvicorn backend.main:app --reload --port 8001
 
 
 2. Frontend (Vite + React on Port 5173)

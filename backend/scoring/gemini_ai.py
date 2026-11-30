@@ -14,8 +14,8 @@ except ImportError:
     logger.warning("google-generativeai not installed — using rule-based fallback.")
 
 # Best Gemini models ordered by accuracy + speed for structured lead qualification
-PRIMARY_MODEL = "gemini-2.5-flash"
-BACKUP_MODEL = "gemini-2.5-flash-lite"
+PRIMARY_MODEL = "gemini-3.0-flash"
+BACKUP_MODEL = "gemini-3.5-flash-lite"
 
 _GEMINI_DISABLED = False
 
