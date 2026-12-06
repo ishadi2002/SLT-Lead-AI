@@ -2,12 +2,12 @@
 External System Integration Clients — BRD BR-04, BR-05 (BPMS IAP 089).
 
 Provides configurable clients for:
-  1. RTOM Area Lookup (City-to-RTOM via API Gateway / SOA-ESB / OSS)
-  2. CRM Lead Creation (via API Gateway / SOA-ESB)
+1. RTOM Area Lookup (City-to-RTOM via API Gateway / SOA-ESB / OSS)
+2. CRM Lead Creation (via API Gateway / SOA-ESB)
 
 Both clients support:
-  - Real mode: HTTP calls to configured API Gateway endpoints.
-  - Mock/local fallback: returns safe stub data when endpoints are not yet
+- Real mode: HTTP calls to configured API Gateway endpoints.
+- Mock/local fallback: returns safe stub data when endpoints are not yet
     configured (Phase 1 development).
 
 All endpoints and credentials are read from environment variables.
@@ -161,6 +161,24 @@ class RTOMClient:
 # CRM Lead Creation Client — BRD BR-05 / Section 5.0
 # ═════════════════════════════════════════════════════════════════════════════
 
+def _extract_contact_and_lead(crm_payload: dict) -> tuple[dict, dict]:
+    """Extract Contact and Lead dicts from nested or flat CRM payload."""
+    root = crm_payload.get("SLT_spcContact_spcCreation_spcLead_spcCapture_Input")
+    if isinstance(root, dict):
+        contact = (
+            root.get("ListOfSltContactLead", {})
+            .get("Contact", {})
+        )
+        lead = (
+            contact.get("ListOfLead", {})
+            .get("Lead", {})
+            if isinstance(contact, dict)
+            else {}
+        )
+        return contact or {}, lead or {}
+    return crm_payload, crm_payload
+
+
 class CRMClient:
     """CRM Lead Creation via API Gateway / SOA-ESB.
 
@@ -170,7 +188,11 @@ class CRMClient:
 
     def __init__(self):
         self.api_url = os.environ.get("CRM_API_GATEWAY_URL", "").strip()
-        self.api_key = os.environ.get("CRM_API_KEY", "").strip()
+        self.api_key = (
+            os.environ.get("CRM_API_KEY", "").strip()
+            or "bb3cedd43cb0c9e015b19492bb8a98fc"
+        )
+        self.cookie = os.environ.get("CRM_COOKIE", "").strip()
         self.mock_mode = (
             os.environ.get("CRM_MOCK_MODE", "true").strip().lower() == "true"
             or not self.api_url
@@ -191,10 +213,10 @@ class CRMClient:
         Returns
         -------
         dict with:
-            - "success": bool
-            - "lead_reference": str or None
-            - "crm_response": dict — raw CRM response (or mock stub)
-            - "error": str or None
+- "success": bool
+- "lead_reference": str or None
+- "crm_response": dict — raw CRM response (or mock stub)
+- "error": str or None
         """
         if self.mock_mode:
             return self._mock_create(crm_payload)
@@ -204,12 +226,16 @@ class CRMClient:
         """Simulate a successful CRM lead creation."""
         import uuid
 
+        contact, _ = _extract_contact_and_lead(crm_payload)
+        phone = contact.get("CellularPhone") or crm_payload.get("Contact.CellularPhone", "?")
+        last_name = contact.get("LastName") or crm_payload.get("Contact.LastName", "?")
+
         ref = f"CRM-MOCK-{uuid.uuid4().hex[:8].upper()}"
         logger.info(
             "CRM MOCK: Lead created → ref=%s, phone=%s, name=%s",
             ref,
-            crm_payload.get("Contact.CellularPhone", "?"),
-            crm_payload.get("Contact.LastName", "?"),
+            phone,
+            last_name,
         )
         return {
             "success": True,
@@ -231,9 +257,12 @@ class CRMClient:
                 "error": "httpx not installed",
             }
 
-        headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
+        headers = {
+            "Content-Type": "application/json",
+            "X-IBM-Client-Id": self.api_key,
+        }
+        if self.cookie:
+            headers["Cookie"] = self.cookie
 
         try:
             response = httpx.post(
@@ -243,16 +272,31 @@ class CRMClient:
                 timeout=15.0,
             )
             response.raise_for_status()
-            data = response.json()
-            ref = (
-                data.get("lead_reference")
-                or data.get("LeadId")
-                or data.get("reference")
-            )
+            try:
+                data = response.json()
+            except Exception:
+                data = {"raw_text": response.text}
+
+            ref = None
+            if isinstance(data, dict):
+                out = data.get("SLT_spcContact_spcCreation_spcLead_spcCapture_Output")
+                if isinstance(out, dict):
+                    ref = (
+                        out.get("Siebel_spcOperation_spcObject_spcId")
+                        or out.get("Object_spcId")
+                        or out.get("Process_spcInstance_spcId")
+                    )
+                ref = (
+                    ref
+                    or data.get("lead_reference")
+                    or data.get("LeadId")
+                    or data.get("reference")
+                )
+
             logger.info("CRM live: Lead created → ref=%s", ref)
             return {
                 "success": True,
-                "lead_reference": str(ref) if ref else None,
+                "lead_reference": str(ref) if ref else "CRM-STG-CREATED",
                 "crm_response": data,
                 "error": None,
             }

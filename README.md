@@ -65,3 +65,6 @@ npm run dev
 
 3. Meta Webhook Exposure with ngrok (When Testing Webhooks)
 ngrok http 8000
+
+4.docker Container
+docker compose up -d --build --force-recreate backend

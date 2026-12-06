@@ -1,9 +1,10 @@
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 DB_PATH = Path(__file__).resolve().parent / "slt_leads.db"
+SL_TIMEZONE = timezone(timedelta(hours=5, minutes=30))
 
 
 def _get_conn() -> sqlite3.Connection:
@@ -57,7 +58,7 @@ def normalize_platform(source: str) -> str:
 
 def save_social_lead(record: dict) -> dict:
     """Insert a processed social lead with received timestamp into SQLite."""
-    received_at = record.get("received_at") or datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+    received_at = record.get("received_at") or datetime.now(SL_TIMEZONE).strftime("%Y-%m-%d %H:%M:%S")
     source = normalize_platform(record.get("source", "Facebook"))
 
     with _get_conn() as conn:

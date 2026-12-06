@@ -1,8 +1,9 @@
 """
 CRM Payload Mapper — BRD Section 5.0 (BPMS IAP 089).
 
-Builds the exact CRM Contact + Lead payload required by the SLT CRM
-Lead Creation API, applying BRD-mandated defaults and LOV values.
+Builds the CRM Contact + Lead payload required by the SLT CRM
+Lead Creation API (DMS/REST/LeadCreation), applying BRD-mandated
+defaults and LOV values.
 """
 
 import re
@@ -12,10 +13,12 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 # ── BRD Section 5.0 — LOV / Default Constants ───────────────────────────────
+DEFAULT_SOA_SOURCE = "OMNI"
 DEFAULT_CITIZENSHIP = "Sri Lankan"
 DEFAULT_GENDER = "Not Known"
 DEFAULT_TITLE = "Mr"
 DEFAULT_CONTACT_TYPE = "Potential Customer"
+DEFAULT_CREATED_BY = "EAIADMIN"
 DEFAULT_LEAD_ID = 1
 DEFAULT_LEAD_STATUS = "Qualified"
 
@@ -49,6 +52,23 @@ def validate_phone(phone: str) -> Optional[str]:
     return None
 
 
+def format_crm_phone(validated_phone: Optional[str], local_zero: bool = True) -> str:
+    """Format a validated +947XXXXXXXX number for SLT CRM CellularPhone."""
+    if not validated_phone:
+        return ""
+    if local_zero and validated_phone.startswith("+94") and len(validated_phone) == 12:
+        return "0" + validated_phone[3:]
+    return validated_phone
+
+
+def extract_other_names(full_name: str) -> str:
+    """Extract first/middle name(s) for SLTOtherNames."""
+    parts = (full_name or "").strip().split()
+    if len(parts) <= 1:
+        return parts[0] if parts else ""
+    return " ".join(parts[:-1])
+
+
 def extract_last_name(full_name: str) -> str:
     """Extract the last name token from a full name string.
 
@@ -65,9 +85,9 @@ def derive_priority(score: int) -> str:
     """Map a numeric qualification score to BRD Section 5.0 No.10 priority.
 
     Thresholds:
-        score >= 70  → "High"
-        50 <= score < 70  → "Moderate"
-        score < 50  → "Low"
+        score >= 70       -> "High"
+        50 <= score < 70  -> "Moderate"
+        score < 50        -> "Low"
     """
     if score >= 70:
         return "High"
@@ -131,60 +151,55 @@ def build_crm_payload(
     source_data: Optional[dict] = None,
     rtom_area: str = "",
 ) -> dict:
-    """Build the complete CRM Contact + Lead payload per BRD Section 5.0.
-
-    Parameters
-    ----------
-    phone : str
-        Raw customer mobile number.
-    full_name : str
-        Customer full name.
-    description : str
-        Enquiry details / AI-enriched description.
-    score : int
-        Qualification score (0-100).
-    source_platform : str
-        Originating social media platform hint.
-    source_data : dict, optional
-        Original lead form data for gender/title extraction.
-    rtom_area : str
-        Resolved RTOM area for lead assignment.
-
-    Returns
-    -------
-    dict with keys:
-        - "payload": The CRM-ready dict with Contact.* and Lead.* params.
-        - "valid": bool — whether all mandatory fields are present.
-        - "missing": list[str] — names of missing mandatory fields.
-    """
+    """Build the SLT DMS/Siebel LeadCreation payload per BRD Section 5.0."""
     source_data = source_data or {}
 
     validated_phone = validate_phone(phone)
+    crm_phone = format_crm_phone(validated_phone, local_zero=True)
+    other_names = extract_other_names(full_name)
     last_name = extract_last_name(full_name)
     gender = detect_gender(source_data)
     title = detect_title(gender, source_data)
     priority = derive_priority(score)
     lead_source = determine_lead_source(source_platform)
 
-    payload = {
-        # Contact fields
-        "Contact.CellularPhone": validated_phone or "",
-        "Contact.Citizenship": DEFAULT_CITIZENSHIP,
-        "Contact.LastName": last_name,
-        "Contact.MF": gender,
-        "Contact.MM": title,
-        "Contact.Type": DEFAULT_CONTACT_TYPE,
-        # Lead fields
-        "Lead.Id": DEFAULT_LEAD_ID,
-        "Lead.Description": (description or "").strip() or "Social media lead enquiry",
-        "Lead.LeadStatus": DEFAULT_LEAD_STATUS,
-        "Lead.SLTLeadPriority": priority,
-        "Lead.SLTLeadSource": lead_source,
-    }
-
-    # Include RTOM area if available (for lead assignment)
+    clean_desc = (description or "").strip() or "Social media lead enquiry"
     if rtom_area:
-        payload["Lead.RTOMArea"] = rtom_area
+        clean_desc = f"{clean_desc} | RTOM: {rtom_area}"
+
+    payload = {
+        "SLT_spcContact_spcCreation_spcLead_spcCapture_Input": {
+            "Process_spcInstance_spcId": "",
+            "Object_spcId": "",
+            "ListOfSltContactLead": {
+                "Contact": {
+                    "SLTSOASource": DEFAULT_SOA_SOURCE,
+                    "CellularPhone": crm_phone,
+                    "Citizenship": DEFAULT_CITIZENSHIP,
+                    "LastName": last_name,
+                    "MM": title,
+                    "SLTOtherNames": other_names,
+                    "SSN": "",
+                    "Type": DEFAULT_CONTACT_TYPE,
+                    "ListOfLead": {
+                        "Lead": {
+                            "SLTServiceRTO": rtom_area or "",
+                            "Id": DEFAULT_LEAD_ID,
+                            "CreatedBy": DEFAULT_CREATED_BY,
+                            "Description": clean_desc,
+                            "LeadStatus": DEFAULT_LEAD_STATUS,
+                            "SLTLeadPriority": priority,
+                            "SLTLeadSource": lead_source,
+                        }
+                    },
+                }
+            },
+            "Siebel_spcOperation_spcObject_spcId": "",
+            "_sblesc_lstValue_grt": "",
+            "Error_spcCode": "",
+            "Error_spcMessage": "",
+        }
+    }
 
     # ── Mandatory field validation (BR-06) ───────────────────────────────
     missing = []
