@@ -5,13 +5,18 @@ Sends email notifications to the Brand Marketing team when a lead is
 determined to be UNQUALIFIED, so no CRM lead is created but the team
 can follow up manually.
 
-All SMTP config is read from environment variables with safe no-op
-defaults when SMTP is not configured.
+Supports:
+1. HTTPS Webhook mailer (EMAIL_WEBHOOK_URL, e.g. Google Apps Script) for
+   networks where outbound SMTP ports 465/587 are blocked.
+2. Direct SMTP (SSL 465 / STARTTLS 587) with safe no-op defaults.
 """
 
+import base64
+import json
 import logging
 import os
 import smtplib
+import urllib.request
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from pathlib import Path
@@ -34,30 +39,96 @@ logger = logging.getLogger(__name__)
 
 
 def _get_smtp_config() -> dict:
-    """Read SMTP configuration from environment variables."""
+    """Read SMTP and webhook email configuration from environment variables."""
+    raw_port = os.environ.get("SMTP_PORT", "").strip()
     return {
         "host": os.environ.get("SMTP_HOST", "").strip(),
-        "port": int(os.environ.get("SMTP_PORT", "587")),
+        "port": int(raw_port) if raw_port.isdigit() else 465,
         "user": os.environ.get("SMTP_USER", "").strip(),
         "password": os.environ.get("SMTP_PASSWORD", "").strip(),
         "from_addr": os.environ.get("SMTP_FROM", "leadqualifier@slt.lk"),
         "to_addr": os.environ.get("NOTIFICATION_EMAIL_TO", "brandmarketing@slt.lk"),
         "use_tls": os.environ.get("SMTP_USE_TLS", "true").strip().lower() == "true",
+        "webhook_url": os.environ.get("EMAIL_WEBHOOK_URL", "").strip(),
+        "webhook_token": os.environ.get("EMAIL_WEBHOOK_TOKEN", "").strip(),
     }
 
 
-def _build_unqualified_email(
+def _send_via_webhook(
+    cfg: dict,
+    to_addr: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+    attachment_bytes: bytes = b"",
+    attachment_name: str = "",
+    attachment_mime: str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+) -> Optional[dict]:
+    """Send email over HTTPS (port 443) via Google Apps Script or HTTP mail relay."""
+    webhook_url = cfg.get("webhook_url", "")
+    if not webhook_url:
+        return None
+
+    payload = {
+        "to": to_addr,
+        "subject": subject,
+        "text": text_body,
+        "html": html_body,
+    }
+    if attachment_bytes and attachment_name:
+        payload["attachment_name"] = attachment_name
+        payload["attachment_mime"] = attachment_mime
+        payload["attachment_base64"] = base64.b64encode(attachment_bytes).decode("ascii")
+
+    headers = {"Content-Type": "application/json"}
+    if cfg.get("webhook_token"):
+        headers["Authorization"] = f"Bearer {cfg['webhook_token']}"
+
+    req = urllib.request.Request(
+        webhook_url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            parsed = json.loads(raw) if raw.strip().startswith("{") else {}
+            if parsed.get("ok") is False:
+                err_msg = parsed.get("error", "Webhook returned ok=false")
+                logger.error("Email webhook returned error: %s", err_msg)
+                return {"sent": False, "to": to_addr, "error": err_msg}
+
+        logger.info("Email notification sent via HTTPS webhook to %s", to_addr)
+        return {"sent": True, "to": to_addr, "error": None}
+    except Exception as exc:
+        logger.error("Failed to send email via HTTPS webhook: %s", exc)
+        return {"sent": False, "to": to_addr, "error": str(exc)}
+
+
+def _connect_smtp(cfg: dict) -> smtplib.SMTP:
+    """Create and authenticate an SMTP connection (supports SSL on 465 and STARTTLS on 587)."""
+    if cfg["port"] == 465:
+        server = smtplib.SMTP_SSL(cfg["host"], cfg["port"], timeout=20)
+    elif cfg["use_tls"]:
+        server = smtplib.SMTP(cfg["host"], cfg["port"], timeout=20)
+        server.starttls()
+    else:
+        server = smtplib.SMTP(cfg["host"], cfg["port"], timeout=20)
+
+    if cfg["user"] and cfg["password"]:
+        server.login(cfg["user"], cfg["password"])
+    return server
+
+
+def _build_unqualified_email_parts(
     lead_data: dict,
     reason: str,
     source_platform: str = "",
-) -> MIMEMultipart:
-    """Build the email message for an unqualified lead notification."""
-    cfg = _get_smtp_config()
-
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = f"[SLT AI Platform] Unqualified Lead — {lead_data.get('name', 'Unknown')}"
-    msg["From"] = cfg["from_addr"]
-    msg["To"] = cfg["to_addr"]
+) -> tuple[str, str, str]:
+    """Build (subject, text_body, html_body) for a single unqualified lead."""
+    subject = f"[SLT AI Platform] Unqualified Lead — {lead_data.get('name', 'Unknown')}"
 
     name = lead_data.get("name", "Unknown")
     phone = lead_data.get("phone", "N/A")
@@ -67,7 +138,6 @@ def _build_unqualified_email(
     feedback = lead_data.get("feedback", "N/A")
     score = lead_data.get("score", "N/A")
 
-    # Plain text version
     text_body = f"""SLT AI Enablement Platform — Unqualified Lead Notification
 
 Lead Details:
@@ -90,7 +160,6 @@ Automated notification from SLT AI Enablement Platform
 BRD: BPMS IAP 089 / BPMS IET 060
 """
 
-    # HTML version
     html_body = f"""<html><body style="font-family: Arial, sans-serif; color: #333;">
 <h2 style="color: #004C97;">SLT AI Enablement Platform</h2>
 <h3>Unqualified Lead Notification</h3>
@@ -123,9 +192,7 @@ BRD: BPMS IAP 089 / BPMS IET 060
 </p>
 </body></html>"""
 
-    msg.attach(MIMEText(text_body, "plain"))
-    msg.attach(MIMEText(html_body, "html"))
-    return msg
+    return subject, text_body, html_body
 
 
 def send_unqualified_notification(
@@ -137,39 +204,44 @@ def send_unqualified_notification(
 
     BRD BR-03 / Section 7.0: "AI enablement platform needs to trigger
     an email to Brand Marketing team with unqualified lead details."
-
-    Returns a dict with:
-        - "sent": bool
-        - "to": str — recipient address
-        - "error": str or None
     """
     cfg = _get_smtp_config()
+    subject, text_body, html_body = _build_unqualified_email_parts(
+        lead_data, reason, source_platform
+    )
 
-    # Safe no-op when SMTP is not configured
+    # 1. Prefer HTTPS webhook when configured (works even when SMTP ports are blocked)
+    webhook_res = _send_via_webhook(
+        cfg=cfg,
+        to_addr=cfg["to_addr"],
+        subject=subject,
+        text_body=text_body,
+        html_body=html_body,
+    )
+    if webhook_res is not None:
+        return webhook_res
+
+    # 2. Fallback to direct SMTP
     if not cfg["host"]:
         logger.warning(
-            "SMTP_HOST not configured — skipping unqualified lead email for '%s'. "
-            "Set SMTP_HOST, SMTP_USER, SMTP_PASSWORD in .env to enable.",
+            "Neither EMAIL_WEBHOOK_URL nor SMTP_HOST configured — skipping email for '%s'.",
             lead_data.get("name", "unknown"),
         )
         return {
             "sent": False,
             "to": cfg["to_addr"],
-            "error": "SMTP not configured (SMTP_HOST empty)",
+            "error": "Email not configured (EMAIL_WEBHOOK_URL and SMTP_HOST empty)",
         }
 
-    msg = _build_unqualified_email(lead_data, reason, source_platform)
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = subject
+    msg["From"] = cfg["from_addr"]
+    msg["To"] = cfg["to_addr"]
+    msg.attach(MIMEText(text_body, "plain"))
+    msg.attach(MIMEText(html_body, "html"))
 
     try:
-        if cfg["use_tls"]:
-            server = smtplib.SMTP(cfg["host"], cfg["port"], timeout=15)
-            server.starttls()
-        else:
-            server = smtplib.SMTP(cfg["host"], cfg["port"], timeout=15)
-
-        if cfg["user"] and cfg["password"]:
-            server.login(cfg["user"], cfg["password"])
-
+        server = _connect_smtp(cfg)
         server.sendmail(cfg["from_addr"], [cfg["to_addr"]], msg.as_string())
         server.quit()
 
@@ -181,14 +253,12 @@ def send_unqualified_notification(
         return {"sent": True, "to": cfg["to_addr"], "error": None}
 
     except Exception as exc:
-        logger.error(
-            "Failed to send unqualified lead notification: %s", exc
-        )
+        logger.error("Failed to send unqualified lead notification: %s", exc)
         return {"sent": False, "to": cfg["to_addr"], "error": str(exc)}
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# Batch Unqualified Lead Notification — Excel Upload Flow
+# Batch Unqualified Lead Notification — Excel & Social Webhook Flows
 # ═════════════════════════════════════════════════════════════════════════════
 
 def _build_unqualified_excel(leads: list) -> bytes:
@@ -241,11 +311,9 @@ def send_batch_unqualified_notification(
     category: str = "",
     filename: str = "Unqualified_Leads.xlsx",
 ) -> dict:
-    """Send ONE email with ALL unqualified leads from an Excel upload as an attachment.
+    """Send ONE email with ALL unqualified leads as an Excel attachment.
 
     BRD BR-03 / Section 7.0: Brand Marketing team notification for unqualified leads.
-    Called once per Excel upload (not per lead).
-
     Returns dict with: sent, to, count, error.
     """
     cfg = _get_smtp_config()
@@ -254,23 +322,11 @@ def send_batch_unqualified_notification(
     if not leads:
         return {"sent": False, "to": cfg["to_addr"], "count": 0, "error": "No unqualified leads"}
 
-    if not cfg["host"]:
-        logger.warning(
-            "SMTP_HOST not configured — skipping batch unqualified notification "
-            "(%d leads). Set SMTP_HOST in .env to enable.", count
-        )
-        return {"sent": False, "to": cfg["to_addr"], "count": count,
-                "error": "SMTP not configured (SMTP_HOST empty)"}
-
-    # ── Build email ──────────────────────────────────────────────────────────
-    msg = MIMEMultipart("mixed")
-    msg["Subject"] = (
+    subject = (
         f"[SLT AI Platform] Unqualified Leads Report — "
         f"{count} lead{'s' if count != 1 else ''}"
         f"{' (' + category.title() + ')' if category else ''}"
     )
-    msg["From"] = cfg["from_addr"]
-    msg["To"] = cfg["to_addr"]
 
     text_body = f"""SLT AI Enablement Platform — Unqualified Leads Batch Report
 
@@ -304,13 +360,40 @@ BRD: BPMS IAP 089 / BPMS IET 060
 </p>
 </body></html>"""
 
+    excel_bytes = _build_unqualified_excel(leads)
+
+    # 1. Prefer HTTPS webhook when configured
+    webhook_res = _send_via_webhook(
+        cfg=cfg,
+        to_addr=cfg["to_addr"],
+        subject=subject,
+        text_body=text_body,
+        html_body=html_body,
+        attachment_bytes=excel_bytes,
+        attachment_name=filename,
+    )
+    if webhook_res is not None:
+        return {**webhook_res, "count": count}
+
+    # 2. Fallback to direct SMTP
+    if not cfg["host"]:
+        logger.warning(
+            "Neither EMAIL_WEBHOOK_URL nor SMTP_HOST configured — skipping batch notification (%d leads).",
+            count,
+        )
+        return {"sent": False, "to": cfg["to_addr"], "count": count,
+                "error": "Email not configured (EMAIL_WEBHOOK_URL and SMTP_HOST empty)"}
+
+    msg = MIMEMultipart("mixed")
+    msg["Subject"] = subject
+    msg["From"] = cfg["from_addr"]
+    msg["To"] = cfg["to_addr"]
+
     alt = MIMEMultipart("alternative")
     alt.attach(MIMEText(text_body, "plain"))
     alt.attach(MIMEText(html_body, "html"))
     msg.attach(alt)
 
-    # ── Excel attachment ─────────────────────────────────────────────────────
-    excel_bytes = _build_unqualified_excel(leads)
     if excel_bytes:
         from email.mime.base import MIMEBase
         from email import encoders
@@ -323,11 +406,7 @@ BRD: BPMS IAP 089 / BPMS IET 060
         msg.attach(part)
 
     try:
-        server = smtplib.SMTP(cfg["host"], cfg["port"], timeout=15)
-        if cfg["use_tls"]:
-            server.starttls()
-        if cfg["user"] and cfg["password"]:
-            server.login(cfg["user"], cfg["password"])
+        server = _connect_smtp(cfg)
         server.sendmail(cfg["from_addr"], [cfg["to_addr"]], msg.as_string())
         server.quit()
 

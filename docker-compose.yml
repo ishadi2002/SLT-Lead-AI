@@ -5,6 +5,8 @@ services:
     env_file: ./backend/.env
     ports:
       - "8000:8000"
+    volumes:
+      - ./backend/slt_leads.db:/app/slt_leads.db
     restart: unless-stopped
 
   frontend:
