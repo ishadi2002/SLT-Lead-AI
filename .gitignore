@@ -1,5 +1,6 @@
 ﻿.env
-*.env
+backend/.env
+frontend/.env
 .venv/
 backend/.venv/
 node_modules/
@@ -7,3 +8,5 @@ frontend/node_modules/
 __pycache__/
 *.pyc
 *.db
+*.sqlite3
+.DS_Store

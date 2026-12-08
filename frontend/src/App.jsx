@@ -95,6 +95,28 @@ function PriorityBadge({ priority, score }) {
   );
 }
 
+function QualifiedBadge() {
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '4px',
+        padding: '2px 10px',
+        borderRadius: '12px',
+        fontSize: '0.78rem',
+        fontWeight: 600,
+        background: '#dcfce7',
+        color: '#166534',
+        border: '1px solid #86efac',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      Qualified
+    </span>
+  );
+}
+
 function CRMStatusBadge({ status }) {
   if (!status) return <span className="subtle">—</span>;
   const style = crmStatusColors[status] || { bg: '#f1f5f9', color: '#475569' };
@@ -146,7 +168,6 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
-  const [showOriginal, setShowOriginal] = useState(false);
   const [sheet, setSheet] = useState('all');
 
   // Close the account menu when clicking anywhere outside it
@@ -210,8 +231,6 @@ export default function App() {
       item.email,
       item.city,
       item.category,
-      item.feedback,
-      item.reason,
       item.crm_status,
       item.rtom_area,
       item.received_at,
@@ -262,17 +281,6 @@ export default function App() {
   const excelRows = (result?.rows || []).map((r, idx) => ({
     ...r,
     id: r.id || `excel-${r.sheet || 'sheet'}-${r.row ?? idx}-${idx}`,
-    feedback:
-      [
-        r.original?.['Customer Feedback'],
-        r.original?.['Feedback'],
-        r.original?.['Column G'],
-        r.original?.['Column H'],
-        r.original?.['Column I'],
-        r.original?.['2nd Call Remarks'],
-      ]
-        .filter(Boolean)
-        .join(' | ') || '—',
   }));
 
   const sheets = [...new Set(excelRows.map((x) => x.sheet).filter(Boolean))];
@@ -281,13 +289,8 @@ export default function App() {
     const searchTarget = [
       row.name,
       row.phone,
-      row.reason,
-      row.feedback,
       row.sheet,
       row.priority,
-      row.crm_status,
-      row.rtom_area,
-      ...Object.values(row.original || {}),
     ]
       .filter(Boolean)
       .join(' ')
@@ -295,7 +298,6 @@ export default function App() {
 
     return sheetMatches && searchTarget.includes(query.toLowerCase());
   });
-  const columns = [...new Set(shownExcel.flatMap((x) => Object.keys(x.original || {})))];
 
   return (
     <div className="page">
@@ -414,7 +416,7 @@ export default function App() {
             <p>
               Incoming Facebook, Instagram, and LinkedIn leads are stored permanently in the SQL
               database with arrival timestamps, qualified automatically, mapped to RTOM areas,
-              and routed to CRM or Brand Marketing.
+              and routed to CRM.
             </p>
           </div>
           <div className="introicon">
@@ -548,8 +550,6 @@ export default function App() {
                   <th>City</th>
                   <th>Category</th>
                   <th>Priority</th>
-                  <th>Customer Feedback</th>
-                  <th>Qualification Reason</th>
                   <th>CRM Status</th>
                   <th>RTOM Area</th>
                 </tr>
@@ -569,8 +569,6 @@ export default function App() {
                     <td>
                       <PriorityBadge priority={r.priority} score={r.score ?? r.priority_score} />
                     </td>
-                    <td>{r.feedback || '—'}</td>
-                    <td className="reason">{r.reason || '—'}</td>
                     <td>
                       <CRMStatusBadge status={r.crm_status} />
                     </td>
@@ -616,7 +614,7 @@ export default function App() {
           <label className="dropzone">
             <UploadCloud size={30} />
             <span className="filetitle">
-              {file ? file.name : 'Choose .xlsx file to analyze'}
+              {file ? file.name : 'Choose .xlsx file to upload'}
             </span>
             <small>Excel file up to 15 MB • All source worksheets supported</small>
             <input
@@ -632,11 +630,11 @@ export default function App() {
 
           <div className="actionbar">
             <span className="subtle">
-              Only qualified leads will appear in the downloadable file.
+              All uploaded leads are automatically qualified and routed to CRM.
             </span>
             <button type="submit" disabled={busy || !file} className="primary">
               <Search size={17} />
-              {busy ? 'Analyzing…' : 'Find Top Leads'}
+              {busy ? 'Processing…' : 'Process Leads'}
             </button>
           </div>
 
@@ -652,9 +650,9 @@ export default function App() {
           <section className="panel results">
             <div className="resulthead">
               <div>
-                <div className="sectiontitle">Excel Top Lead Results</div>
+                <div className="sectiontitle">Excel Sheet Leads</div>
                 <p className="subtle">
-                  Qualified leads from uploaded workbook with RTOM mapping and CRM status.
+                  Uploaded leads from the selected Excel workbook.
                 </p>
               </div>
               <button className="download" onClick={download}>
@@ -664,7 +662,7 @@ export default function App() {
 
             <div className="metrics">
               <div>
-                <small>Rows analyzed</small>
+                <small>Rows processed</small>
                 <strong>{result.total_rows ?? 0}</strong>
               </div>
               <div>
@@ -672,12 +670,8 @@ export default function App() {
                 <strong>{result.unique_rows ?? 0}</strong>
               </div>
               <div className="topmetric">
-                <small>Top leads selected</small>
+                <small>Qualified leads</small>
                 <strong>{result.top_leads ?? 0}</strong>
-              </div>
-              <div>
-                <small>Not selected</small>
-                <strong>{result.excluded_rows ?? 0}</strong>
               </div>
             </div>
 
@@ -694,7 +688,7 @@ export default function App() {
                 aria-label="Search results"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search customer, phone, priority, CRM status, RTOM…"
+                placeholder="Search sheet, name, phone, priority…"
               />
               <select
                 aria-label="Filter worksheet"
@@ -708,77 +702,33 @@ export default function App() {
                   </option>
                 ))}
               </select>
-              <label className="toggle">
-                <input
-                  type="checkbox"
-                  checked={showOriginal}
-                  onChange={(e) => setShowOriginal(e.target.checked)}
-                />
-                Show all original columns
-              </label>
             </div>
 
             <div className="tablewrap">
               <table>
                 <thead>
                   <tr>
-                    {showOriginal ? (
-                      <>
-                        {columns.map((c) => (
-                          <th key={c}>{c}</th>
-                        ))}
-                        <th>Priority</th>
-                        <th>Why Top Lead?</th>
-                        <th>CRM Status</th>
-                      </>
-                    ) : (
-                      <>
-                        <th>Sheet</th>
-                        <th>Name</th>
-                        <th>Phone</th>
-                        <th>Priority</th>
-                        <th>Original feedback</th>
-                        <th>Why Top Lead?</th>
-                        <th>CRM Status</th>
-                        <th>RTOM Area</th>
-                      </>
-                    )}
+                    <th>Sheet</th>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>Status</th>
+                    <th>Priority</th>
                   </tr>
                 </thead>
                 <tbody>
                   {shownExcel.map((r, i) => (
                     <tr key={r.id || `${r.sheet}-${r.row}-${i}`}>
-                      {showOriginal ? (
-                        <>
-                          {columns.map((c) => (
-                            <td key={c}>{r.original?.[c] || '—'}</td>
-                          ))}
-                          <td>
-                            <PriorityBadge priority={r.priority} score={r.score ?? r.priority_score} />
-                          </td>
-                          <td className="reason">{r.reason}</td>
-                          <td>
-                            <CRMStatusBadge status={r.crm_status} />
-                          </td>
-                        </>
-                      ) : (
-                        <>
-                          <td>
-                            <span className="pill">{r.sheet}</span>
-                          </td>
-                          <td>{r.name}</td>
-                          <td className="mono">{r.phone || '—'}</td>
-                          <td>
-                            <PriorityBadge priority={r.priority} score={r.score ?? r.priority_score} />
-                          </td>
-                          <td>{r.feedback || '—'}</td>
-                          <td className="reason">{r.reason}</td>
-                          <td>
-                            <CRMStatusBadge status={r.crm_status} />
-                          </td>
-                          <td>{r.rtom_area || '—'}</td>
-                        </>
-                      )}
+                      <td>
+                        <span className="pill">{r.sheet}</span>
+                      </td>
+                      <td>{r.name}</td>
+                      <td className="mono">{r.phone || '—'}</td>
+                      <td>
+                        <QualifiedBadge />
+                      </td>
+                      <td>
+                        <PriorityBadge priority={r.priority} score={r.score ?? r.priority_score} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -786,8 +736,7 @@ export default function App() {
             </div>
 
             <p className="fineprint">
-              <CheckCircle2 size={14} /> Results use evidence-based AI/rule qualification
-              per category with CRM integration.
+              <CheckCircle2 size={14} /> All uploaded Excel leads are automatically qualified and routed with CRM integration.
             </p>
           </section>
         )}

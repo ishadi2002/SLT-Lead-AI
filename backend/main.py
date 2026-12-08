@@ -1,10 +1,9 @@
-"""SLT Excel Lead Qualification API — Modular Architecture.
+"""SLT Excel & Social Lead Qualification API — Modular Architecture.
 
 Updated for BRD BPMS IAP 089 / BPMS IET 060:
 - POST /api/webhook/facebook, /instagram, /linkedin, /social — background queue + Meta Graph API leadgen_id lookup + SQLite persistence
 - GET  /api/webhook/leads & /api/webhook/social/leads — SQLite retrieval per platform with timestamps
-- Qualification → RTOM lookup → CRM payload → duplicate check → CRM creation
-- Unqualified leads → batched Excel email notification to Brand Marketing
+- Excel uploads & social leads → auto-qualified (feedback filtering bypassed) → RTOM lookup → CRM payload → duplicate check → CRM creation
 """
 
 import asyncio
@@ -17,7 +16,6 @@ import sys
 import urllib.parse
 import urllib.request
 import uuid
-from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
@@ -45,7 +43,7 @@ from openpyxl.reader.excel import load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
 sys.path.insert(0, str(_BASE_DIR))
-from engine import _GEMINI_AVAILABLE, _get_model, evaluate_for_crm
+from engine import _GEMINI_AVAILABLE, _get_model
 from parsers import (
     parse_broadband_sheet,
     parse_business_sheet,
@@ -59,7 +57,6 @@ from parsers.common import (
 
 # ── BRD integration modules ─────────────────────────────────────────────────
 from crm_mapper import build_crm_payload, derive_priority
-from notifications import send_batch_unqualified_notification
 from integrations import get_rtom_client, get_crm_client
 from dedup import get_dedup_store
 from social_db import (
@@ -74,10 +71,8 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(title="SLT Lead Qualifier", version="2.0.0")
 
-# ── Background Queue & Batch Email State for Social Webhooks ────────────────
+# ── Background Queue State for Social Webhooks ──────────────────────────────
 SOCIAL_PENDING_QUEUE: list[dict] = []
-UNQUALIFIED_EMAIL_BATCH: list[dict] = []
-UNQUALIFIED_EMAILED_COUNT: int = 0
 _SOCIAL_WORKER_STARTED: bool = False
 
 
@@ -123,20 +118,15 @@ def _fetch_meta_lead_details(leadgen_id: str) -> dict:
         return {}
 
 
-async def _social_background_worker(interval_seconds: int = 10, batch_email_threshold: int = 10):
+async def _social_background_worker(interval_seconds: int = 10):
     """Background worker that drains queued social leads, enriches Meta leadgen_id via Graph API,
-    stores them in SQLite, creates CRM records for qualified leads, and sends batched Excel
-    emails for unqualified leads.
+    auto-qualifies leads without feedback filtering, stores them in SQLite, and creates CRM records.
     """
-    global UNQUALIFIED_EMAILED_COUNT
     while True:
         try:
-            processed_any = False
             while SOCIAL_PENDING_QUEUE:
                 lead = SOCIAL_PENDING_QUEUE.pop(0)
-                processed_any = True
 
-                # Enrich missing fields from Meta Graph API if leadgen_id is present
                 leadgen_id = str(lead.get("leadgen_id") or "").strip()
                 if leadgen_id and (not lead.get("name") or not lead.get("phone")):
                     fetched = await asyncio.to_thread(_fetch_meta_lead_details, leadgen_id)
@@ -144,43 +134,8 @@ async def _social_background_worker(interval_seconds: int = 10, batch_email_thre
                         if not lead.get(k) and fetched.get(k):
                             lead[k] = fetched[k]
 
-                result = await asyncio.to_thread(_process_single_lead, lead, defer_unqualified_email=True)
-                saved = save_social_lead(result)
-
-                if saved.get("status") == "unqualified":
-                    UNQUALIFIED_EMAIL_BATCH.append({
-                        "name": saved.get("name", "Unknown"),
-                        "phone": saved.get("phone", ""),
-                        "email": saved.get("email", ""),
-                        "city": saved.get("city", ""),
-                        "feedback": saved.get("feedback", ""),
-                        "score": saved.get("score", 0),
-                        "priority": "Low",
-                        "reason": saved.get("reason", "Lead did not meet qualification criteria"),
-                        "source": saved.get("source", "Social Media"),
-                    })
-
-            if len(UNQUALIFIED_EMAIL_BATCH) >= batch_email_threshold or (
-                processed_any and UNQUALIFIED_EMAIL_BATCH
-            ):
-                batch_to_send = list(UNQUALIFIED_EMAIL_BATCH)
-                UNQUALIFIED_EMAIL_BATCH.clear()
-                date_str = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-                fname = f"Unqualified_Social_Leads_{date_str}.xlsx"
-                email_res = await asyncio.to_thread(
-                    send_batch_unqualified_notification,
-                    leads=batch_to_send,
-                    category="social",
-                    filename=fname,
-                )
-                UNQUALIFIED_EMAILED_COUNT += len(batch_to_send)
-                logger.info(
-                    "Social batch unqualified notification: sent=%s, count=%d, to=%s, error=%s",
-                    email_res.get("sent"),
-                    len(batch_to_send),
-                    email_res.get("to"),
-                    email_res.get("error"),
-                )
+                result = await asyncio.to_thread(_process_single_lead, lead)
+                save_social_lead(result)
         except Exception as exc:
             logger.error("Social background worker error: %s", exc)
 
@@ -189,7 +144,7 @@ async def _social_background_worker(interval_seconds: int = 10, batch_email_thre
 
 @app.on_event("startup")
 async def _startup_init():
-    """Initialize SQLite DB, log SMTP/Meta config, and start the social background worker."""
+    """Initialize SQLite DB, log config, and start the social background worker."""
     global _SOCIAL_WORKER_STARTED
     init_social_db()
 
@@ -206,7 +161,7 @@ async def _startup_init():
 
     if not _SOCIAL_WORKER_STARTED:
         _SOCIAL_WORKER_STARTED = True
-        asyncio.create_task(_social_background_worker(interval_seconds=10, batch_email_threshold=10))
+        asyncio.create_task(_social_background_worker(interval_seconds=10))
 
 
 app.add_middleware(
@@ -233,7 +188,7 @@ RESULTS = {}
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# Existing Excel Analysis Flow (unchanged)
+# Excel Analysis Flow — Auto-Qualify All Uploaded Leads (No Feedback Check)
 # ═════════════════════════════════════════════════════════════════════════════
 
 def _parse_single_sheet(content: bytes, sheet_name: str, category: str) -> tuple[str, list[dict], str | None]:
@@ -272,46 +227,24 @@ def extract_lead_city(record: dict, sheet_name: str = "") -> str:
         if clean_sheet:
             return clean_sheet
 
-    fb = as_text(record.get("feedback", "")).lower()
-    from integrations import _MOCK_CITY_RTOM_MAP
-    for known_city in _MOCK_CITY_RTOM_MAP.keys():
-        if re.search(r"\b" + re.escape(known_city) + r"\b", fb):
-            return known_city
-
     return ""
 
 
 def process_crm_for_leads(leads: list[dict], category: str) -> None:
-    """Run RTOM lookup and CRM creation pipeline for qualified leads."""
+    """Run RTOM lookup and CRM creation pipeline for all uploaded Excel leads (all qualified)."""
     rtom_client = get_rtom_client()
     crm_client = get_crm_client()
     dedup = get_dedup_store()
 
-    unqualified_by_category: dict[str, list[dict]] = defaultdict(list)
-
     for r in leads:
-        is_qualified = bool(r.get("selected"))
-        r["priority"] = derive_priority(r.get("score", 0)) if is_qualified else "Low"
-
-        if not is_qualified:
-            r["rtom_area"] = None
-            r["crm_status"] = "Not Created — Unqualified"
-            r["crm_lead_id"] = None
-            r["crm_reference"] = None
-
-            effective_cat = category
-            unqualified_by_category[effective_cat].append({
-                "name": r.get("name", "Unknown"),
-                "phone": r.get("phone", ""),
-                "email": r.get("email", ""),
-                "city": extract_lead_city(r, r.get("sheet", "")),
-                "feedback": r.get("feedback", ""),
-                "score": r.get("score", 0),
-                "priority": "Low",
-                "reason": r.get("reason", "Lead did not meet qualification criteria"),
-                "source": f"{r.get('sheet', category)}",
-            })
-            continue
+        r["selected"] = True
+        r["qualified"] = True
+        r["feedback"] = ""
+        if not r.get("score") or r.get("score", 0) < 60:
+            r["score"] = 75
+        r["disposition"] = "Qualified Lead"
+        r["reason"] = "Qualified from Excel campaign upload"
+        r["priority"] = derive_priority(r.get("score", 75))
 
         city = extract_lead_city(r, r.get("sheet", ""))
         r["city"] = city
@@ -346,8 +279,8 @@ def process_crm_for_leads(leads: list[dict], category: str) -> None:
         crm_payload_res = build_crm_payload(
             phone=r.get("phone", ""),
             full_name=r.get("name", ""),
-            description=f"Qualified top lead from {category} campaign ({r.get('sheet', '')}). {r.get('feedback', '')}",
-            score=r.get("score", 0),
+            description=f"Qualified lead from {category} campaign ({r.get('sheet', '')}).",
+            score=r.get("score", 75),
             source_platform="Excel Upload",
             source_data=r.get("original", {}),
             rtom_area=rtom_area,
@@ -375,21 +308,6 @@ def process_crm_for_leads(leads: list[dict], category: str) -> None:
             r["crm_reference"] = None
             r["crm_message"] = f"CRM creation failed: {creation.get('error')}"
             dedup.register(lead_ident, {"status": "crm_failure", "lead_reference": None})
-
-    date_str = datetime.date.today().strftime("%Y%m%d")
-    for cat, batch in unqualified_by_category.items():
-        if not batch:
-            continue
-        fname = f"Unqualified_Leads_{cat.title()}_{date_str}.xlsx"
-        result = send_batch_unqualified_notification(
-            leads=batch,
-            category=cat,
-            filename=fname,
-        )
-        logger.info(
-            "Batch unqualified notification [%s]: sent=%s, count=%d, to=%s, error=%s",
-            cat, result.get("sent"), result.get("count"), result.get("to"), result.get("error"),
-        )
 
 
 def analyze(content: bytes, category: str) -> dict:
@@ -440,32 +358,28 @@ def analyze(content: bytes, category: str) -> dict:
 
     uniques = {}
     for record in all_rows:
-        key = (record["sheet"], record["key"]) if category == "education" else record["key"]
-        previous = uniques.get(key)
+        record["selected"] = True
+        record["qualified"] = True
+        record["feedback"] = ""
+        if not record.get("score") or record.get("score", 0) < 60:
+            record["score"] = 75
+        record["disposition"] = "Qualified Lead"
+        record["reason"] = "Qualified from Excel campaign upload"
 
-        if previous is None or (
-            int(record["selected"]),
-            record["score"],
-            len(record["feedback"]),
-        ) > (
-            int(previous["selected"]),
-            previous["score"],
-            len(previous["feedback"]),
-        ):
+        key = (record["sheet"], record["key"]) if category == "education" else record["key"]
+        if key not in uniques:
             uniques[key] = record
 
-    items = list(uniques.values())
-    selected = [r for r in items if r["selected"]]
+    selected = list(uniques.values())
     selected.sort(key=lambda r: r["score"], reverse=True)
-    unselected = [r for r in items if not r["selected"]]
 
-    process_crm_for_leads(selected + unselected, category)
+    process_crm_for_leads(selected, category)
 
     return {
         "records": selected,
         "total_rows": len(all_rows),
-        "unique_rows": len(items),
-        "excluded_rows": len(items) - len(selected),
+        "unique_rows": len(selected),
+        "excluded_rows": 0,
         "warnings": warnings,
     }
 
@@ -486,49 +400,29 @@ def build_export(result):
         grouped.setdefault(item["sheet"], []).append(item)
 
     for sheet_name, group in grouped.items():
-        title = (sheet_name[:19] + " - Top Leads")[:31]
+        title = (sheet_name[:22] + " - Leads")[:31]
         ws = wb.create_sheet(title=title)
 
-        original_headers = []
-        for item in group:
-            for h in item["original"].keys():
-                if h not in original_headers:
-                    original_headers.append(h)
-
-        front_headers = [
-            "Student / Customer Name",
+        headers = [
+            "Name",
             "Phone Number",
-            "Why Top Lead?",
-            "Disposition",
+            "City",
             "Priority",
-            "CRM Status",
-            "RTOM Area",
-            "CRM Reference",
-            "Original Feedback",
-            "Source Row",
         ]
-
-        headers = front_headers + original_headers
         ws.append(headers)
 
         for item in group:
-            priority = item.get("priority") or derive_priority(item.get("score", 0))
+            priority = item.get("priority") or derive_priority(item.get("score", 75))
+            city = item.get("city") or extract_lead_city(item, item.get("sheet", "")) or "—"
             values = [
-                item["name"],
-                item["phone"],
-                item["reason"],
-                item.get("disposition", "Potential Lead"),
+                item.get("name", "Unknown"),
+                item.get("phone", "—"),
+                city,
                 priority,
-                item.get("crm_status", "—"),
-                item.get("rtom_area", "—"),
-                item.get("crm_lead_id") or item.get("crm_reference", "—"),
-                item["feedback"],
-                item["row"],
             ]
-            values += [item["original"].get(h, "") for h in original_headers]
             ws.append([safe_excel_value(v) for v in values])
 
-        ws.freeze_panes = "C2"
+        ws.freeze_panes = "A2"
         ws.auto_filter.ref = ws.dimensions
 
         for cell in ws[1]:
@@ -536,22 +430,21 @@ def build_export(result):
             cell.fill = PatternFill("solid", fgColor="163A5F")
             cell.alignment = Alignment(wrap_text=True, vertical="center", horizontal="center")
 
-        widths = {1: 30, 2: 22, 3: 65, 4: 25, 5: 16, 6: 28, 7: 20, 8: 24, 9: 70, 10: 14}
-        for index, header in enumerate(headers, 1):
-            width = widths.get(index, min(36, max(15, len(header) + 3)))
-            ws.column_dimensions[excel_col(index)].width = width
+        widths = {1: 30, 2: 22, 3: 24, 4: 18}
+        for col_idx, width in widths.items():
+            ws.column_dimensions[excel_col(col_idx)].width = width
 
         for row in ws.iter_rows(min_row=2):
             row[0].alignment = Alignment(wrap_text=True, vertical="top")
             row[1].number_format = "@"
             row[2].alignment = Alignment(wrap_text=True, vertical="top")
             row[3].alignment = Alignment(wrap_text=True, vertical="top")
-            ws.row_dimensions[row[0].row].height = 45
+            ws.row_dimensions[row[0].row].height = 28
 
     if not grouped:
-        ws = wb.create_sheet("Top Leads")
-        ws.append(["Result"])
-        ws.append(["No leads met the evidence-based selection rules."])
+        ws = wb.create_sheet("Leads")
+        ws.append(["Name", "Phone Number", "City", "Priority"])
+        ws.append(["No valid lead rows found", "—", "—", "—"])
 
     buffer = BytesIO()
     wb.save(buffer)
@@ -628,7 +521,7 @@ async def verify_facebook_webhook(
 
 @app.post("/api/webhook/facebook")
 def process_facebook_webhook(payload: dict):
-    """Queue incoming Facebook lead(s) for Graph API enrichment, AI qualification & SQLite storage."""
+    """Queue incoming Facebook lead(s) for Graph API enrichment, auto-qualification & SQLite storage."""
     return _enqueue_social_payload(payload, forced_source="Facebook")
 
 
@@ -688,7 +581,7 @@ def _extract_webhook_leads(payload: dict) -> list[dict]:
 
 
 def _process_single_lead(lead: dict, defer_unqualified_email: bool = False) -> dict:
-    """Full BRD CRM integration pipeline for one lead."""
+    """Auto-qualify incoming social leads without filtering by feedback and run CRM pipeline."""
     dedup = get_dedup_store()
     lead_id = lead.get("leadgen_id", "") or str(uuid.uuid4())
     received_at = lead.get("received_at") or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -700,12 +593,12 @@ def _process_single_lead(lead: dict, defer_unqualified_email: bool = False) -> d
         "email": lead.get("email", ""),
         "city": lead.get("city", ""),
         "source": normalize_platform(lead.get("source", "Facebook")),
-        "category": lead.get("category", ""),
+        "category": lead.get("category", "broadband"),
         "feedback": lead.get("feedback", ""),
         "received_at": received_at,
     }
 
-    # ── Duplicate check BEFORE qualification ─────────────────────────────
+    # ── Duplicate check BEFORE CRM creation ──────────────────────────────
     if dedup.is_duplicate(lead):
         existing = dedup.get_existing(lead)
         prev_ref = existing.get("outcome", {}).get("lead_reference") if existing else None
@@ -715,73 +608,30 @@ def _process_single_lead(lead: dict, defer_unqualified_email: bool = False) -> d
             "crm_status": "Skipped — Duplicate",
             "message": "Lead already processed (duplicate prevention — BR-12)",
             "previous_outcome": existing.get("outcome", {}) if existing else {},
-            "qualified": False,
-            "priority": "Low",
+            "qualified": True,
+            "score": 75,
+            "priority": derive_priority(75),
+            "disposition": "Qualified Lead",
+            "reason": "Qualified automatically from social intake (feedback filter bypassed)",
             "rtom_area": None,
             "crm_reference": prev_ref,
             "crm_lead_id": prev_ref,
         }
 
-    # ── Qualify using AI/rules engine ────────────────────────────────────
-    category = lead.get("category", "broadband").lower()
-    if category not in PARSERS:
-        category = "broadband"
+    # ── Auto-qualify every social lead without feedback filtering ─────────
+    score = 75
+    priority = derive_priority(score)
+    reason = "Qualified automatically from social intake (feedback filter bypassed)"
+    disposition = "Qualified Lead"
 
-    eval_result = evaluate_for_crm(
-        category=category,
-        feedback=lead.get("feedback", ""),
-        extra="",
-        call_status="",
-        created_at=lead.get("created_time", ""),
-        potential_level="",
-        potential_course="",
-        sheet_name=base_result["source"],
-    )
-
-    base_result["score"] = eval_result["score"]
-    base_result["reason"] = eval_result["reason"]
-    base_result["disposition"] = eval_result["disposition"]
-    base_result["priority"] = eval_result["priority"]
-    base_result["qualified"] = eval_result["qualified"]
-
-    # ── Unqualified → queue for batch Excel email, no CRM ────────────────
-    if not eval_result["qualified"]:
-        if not defer_unqualified_email:
-            date_str = datetime.date.today().strftime("%Y%m%d")
-            send_batch_unqualified_notification(
-                leads=[{
-                    "name": base_result["name"],
-                    "phone": base_result["phone"],
-                    "email": base_result["email"],
-                    "city": base_result["city"],
-                    "feedback": base_result["feedback"],
-                    "score": base_result["score"],
-                    "priority": "Low",
-                    "reason": base_result["reason"],
-                    "source": base_result["source"],
-                }],
-                category=category,
-                filename=f"Unqualified_Leads_{category.title()}_{date_str}.xlsx",
-            )
-
-        outcome = {
-            "status": "unqualified",
-            "lead_reference": None,
-        }
-        dedup.register(lead, outcome)
-
-        return {
-            **base_result,
-            "status": "unqualified",
-            "crm_status": "Not Created — Unqualified",
-            "message": f"Lead not qualified: {eval_result['reason']}",
-            "rtom_area": None,
-            "crm_reference": None,
-            "crm_lead_id": None,
-        }
+    base_result["score"] = score
+    base_result["reason"] = reason
+    base_result["disposition"] = disposition
+    base_result["priority"] = priority
+    base_result["qualified"] = True
 
     # ── RTOM Area Lookup ─────────────────────────────────────────────────
-    city = lead.get("city", "").strip()
+    city = (lead.get("city") or "").strip()
     rtom_client = get_rtom_client()
     rtom_area = rtom_client.lookup(city) if city else None
 
@@ -795,9 +645,9 @@ def _process_single_lead(lead: dict, defer_unqualified_email: bool = False) -> d
 
         return {
             **base_result,
-            "status": "exception",
+            "status": "qualified",
             "crm_status": "Not Created — RTOM Unmapped",
-            "message": f"City '{city}' has no RTOM area mapping. "
+            "message": f"City '{city or 'Unknown'}' has no RTOM area mapping. "
                        "Cannot create incomplete CRM lead (Section 6.0).",
             "rtom_area": None,
             "crm_reference": None,
@@ -810,8 +660,8 @@ def _process_single_lead(lead: dict, defer_unqualified_email: bool = False) -> d
     crm_result = build_crm_payload(
         phone=lead.get("phone", ""),
         full_name=lead.get("name", ""),
-        description=lead.get("feedback", ""),
-        score=eval_result["score"],
+        description=f"Qualified lead from {base_result['source']}.",
+        score=score,
         source_platform=base_result["source"],
         source_data=lead,
         rtom_area=rtom_area,
@@ -827,7 +677,7 @@ def _process_single_lead(lead: dict, defer_unqualified_email: bool = False) -> d
 
         return {
             **base_result,
-            "status": "exception",
+            "status": "qualified",
             "crm_status": "Not Created — Missing Mandatory Fields",
             "message": f"Missing mandatory CRM fields: {', '.join(crm_result['missing'])}",
             "rtom_area": rtom_area,
@@ -858,17 +708,17 @@ def _process_single_lead(lead: dict, defer_unqualified_email: bool = False) -> d
             "crm_lead_id": creation_result.get("lead_reference"),
             "crm_payload": crm_result["payload"],
         }
-    else:
-        return {
-            **base_result,
-            "status": "crm_failure",
-            "crm_status": "CRM Creation Failed",
-            "message": f"CRM lead creation failed: {creation_result.get('error', 'Unknown error')}",
-            "rtom_area": rtom_area,
-            "crm_reference": None,
-            "crm_lead_id": None,
-            "crm_error": creation_result.get("error"),
-        }
+
+    return {
+        **base_result,
+        "status": "crm_failure",
+        "crm_status": "CRM Creation Failed",
+        "message": f"CRM lead creation failed: {creation_result.get('error', 'Unknown error')}",
+        "rtom_area": rtom_area,
+        "crm_reference": None,
+        "crm_lead_id": None,
+        "crm_error": creation_result.get("error"),
+    }
 
 
 # ── Instagram Webhook ───────────────────────────────────────────────────────
@@ -886,7 +736,7 @@ async def verify_instagram_webhook(
 
 @app.post("/api/webhook/instagram")
 def process_instagram_webhook(payload: dict):
-    """Queue incoming Instagram lead(s) for Graph API enrichment, AI qualification & SQLite storage."""
+    """Queue incoming Instagram lead(s) for Graph API enrichment, auto-qualification & SQLite storage."""
     return _enqueue_social_payload(payload, forced_source="Instagram")
 
 
@@ -897,7 +747,7 @@ def process_linkedin_webhook(
     authorization: Optional[str] = Header(None),
     api_key: Optional[str] = Query(None),
 ):
-    """Queue incoming LinkedIn lead(s) for AI qualification & SQLite storage."""
+    """Queue incoming LinkedIn lead(s) for auto-qualification & SQLite storage."""
     expected_key = os.environ.get("LINKEDIN_INGEST_API_KEY", "").strip()
     if expected_key:
         provided = (api_key or "").strip()
@@ -934,7 +784,7 @@ def get_all_webhook_leads(source: Optional[str] = Query(None)):
         "count": len(leads),
         "counts": counts,
         "queued_count": len(SOCIAL_PENDING_QUEUE),
-        "unqualified_emailed_count": UNQUALIFIED_EMAILED_COUNT,
+        "unqualified_emailed_count": 0,
         "worker_active": _SOCIAL_WORKER_STARTED,
     }
 
@@ -969,7 +819,7 @@ def analyze_file(
         "total_rows": result["total_rows"],
         "unique_rows": result["unique_rows"],
         "top_leads": len(result["records"]),
-        "excluded_rows": result["excluded_rows"],
+        "excluded_rows": 0,
         "warnings": result["warnings"],
         "rows": [
             {
@@ -978,6 +828,7 @@ def analyze_file(
                 "score": r["score"],
                 "name": r["name"],
                 "phone": r["phone"],
+                "qualified": True,
                 "reason": r["reason"],
                 "disposition": r["disposition"],
                 "priority": r.get("priority") or derive_priority(r["score"]),
@@ -985,7 +836,10 @@ def analyze_file(
                 "crm_status": r.get("crm_status"),
                 "crm_lead_id": r.get("crm_lead_id") or r.get("crm_reference"),
                 "crm_reference": r.get("crm_reference") or r.get("crm_lead_id"),
-                "original": r["original"],
+                "original": {
+                    k: v for k, v in r["original"].items()
+                    if "feedback" not in str(k).lower()
+                },
             }
             for r in result["records"]
         ],
