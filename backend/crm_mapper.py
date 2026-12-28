@@ -6,8 +6,8 @@ Lead Creation API (DMS/REST/LeadCreation), applying BRD-mandated
 defaults and LOV values.
 """
 
-import re
 import logging
+import re
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -20,27 +20,26 @@ DEFAULT_TITLE = "Mr"
 DEFAULT_CONTACT_TYPE = "Potential Customer"
 DEFAULT_CREATED_BY = "EAIADMIN"
 DEFAULT_LEAD_ID = 1
-DEFAULT_LEAD_STATUS = "Qualified"
+DEFAULT_LEAD_STATUS = "Unqualified"
 
 VALID_GENDERS = {"Male", "Female", "Not Known"}
 VALID_PRIORITIES = {"High", "Moderate", "Low"}
-VALID_LEAD_SOURCES = {"Facebook", "Instagram", "LinkedIn"}
+VALID_LEAD_SOURCES = {"Facebook", "Instagram", "LinkedIn", "OMNI"}
+VALID_TITLES = {"Mr", "Mrs", "Ms", "Miss", "Dr"}
 
 # ── Sri Lankan phone validation ──────────────────────────────────────────────
-_SL_PHONE_RE = re.compile(
-    r"^(?:\+?94|0)(?:7[0-9])\d{7}$"
-)
+_SL_PHONE_RE = re.compile(r"^(?:\+?94|0)(?:7[0-9])\d{7}$")
 
 
 def validate_phone(phone: str) -> Optional[str]:
     """Validate and normalise a Sri Lankan mobile number.
 
-    Returns the number in +94... format if valid, else None.
+    Returns the number in +94XXXXXXXXX format if valid, else None.
     """
     if not phone:
         return None
     digits = re.sub(r"\D", "", phone)
-    if digits.startswith("94") and len(digits) >= 11:
+    if digits.startswith("94") and len(digits) == 11:
         candidate = "+" + digits
     elif digits.startswith("0") and len(digits) == 10:
         candidate = "+94" + digits[1:]
@@ -99,17 +98,20 @@ def derive_priority(score: int) -> str:
 def determine_lead_source(source_hint: str) -> str:
     """Determine the Lead Source LOV value from available source metadata.
 
-    BRD BR-10 / Section 5.0 No.11: Facebook / Instagram / LinkedIn.
+    BRD BR-10 / Section 5.0 No.11: Facebook / Instagram / LinkedIn,
+    falling back to DEFAULT_SOA_SOURCE ("OMNI") if unknown.
     """
     if not source_hint:
-        return "Facebook"  # default for Meta webhook leads
+        return DEFAULT_SOA_SOURCE
 
     hint = source_hint.strip().lower()
     if "instagram" in hint:
         return "Instagram"
     if "linkedin" in hint:
         return "LinkedIn"
-    return "Facebook"
+    if "facebook" in hint:
+        return "Facebook"
+    return DEFAULT_SOA_SOURCE
 
 
 def detect_gender(source_data: dict) -> str:
@@ -131,11 +133,10 @@ def detect_title(gender: str, source_data: dict) -> str:
     source data; default 'Mr' otherwise.
     """
     for key in ("title", "Title", "MM", "mm", "salutation", "Salutation"):
-        raw = str(source_data.get(key, "")).strip()
-        if raw in ("Mr", "Mrs", "Ms", "Miss", "Dr"):
+        raw = str(source_data.get(key, "")).strip().rstrip(".")
+        if raw in VALID_TITLES:
             return raw
 
-    # Derive from gender only if explicitly Female
     if gender == "Female":
         return "Ms"
     return DEFAULT_TITLE

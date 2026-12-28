@@ -526,14 +526,29 @@ def process_facebook_webhook(payload: dict):
 
 
 def _extract_webhook_leads(payload: dict) -> list[dict]:
-    """Normalise a Meta/Social webhook payload into a list of lead dicts."""
+    """Normalise a Meta/Social webhook payload into a list of lead dicts,
+    filtering Meta webhook entries strictly by OFFICIAL_SLT_PAGE_ID when set.
+    """
     leads = []
 
     if "entry" in payload:
         meta_obj = str(payload.get("object", "")).strip().lower()
         default_meta_src = "Instagram" if "insta" in meta_obj else "Facebook"
+        expected_page_id = os.environ.get("OFFICIAL_SLT_PAGE_ID", "").strip()
+
         for entry in payload.get("entry", []):
-            page_id = str(entry.get("id", ""))
+            page_id = str(entry.get("id", "")).strip()
+
+            # Filter strictly by Official SLT Facebook Page ID when configured
+            if expected_page_id:
+                if not page_id or page_id != expected_page_id:
+                    logger.info(
+                        "Ignored webhook entry for page_id=%s (expected OFFICIAL_SLT_PAGE_ID=%s)",
+                        page_id,
+                        expected_page_id,
+                    )
+                    continue
+
             for change in entry.get("changes", []):
                 value = change.get("value", {})
                 fd = value.get("form_data", {}) if isinstance(value.get("form_data"), dict) else {}
@@ -577,7 +592,7 @@ def _extract_webhook_leads(payload: dict) -> list[dict]:
                 "gender": item.get("gender", ""),
             })
 
-    return leads if leads else [payload]
+    return leads
 
 
 def _process_single_lead(lead: dict, defer_unqualified_email: bool = False) -> dict:
