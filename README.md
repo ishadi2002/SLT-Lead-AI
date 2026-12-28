@@ -147,5 +147,5 @@ CRM_MOCK_MODE=false
 
 ## Maintainer
 
-- **Intern:** Ishadi Lathinka Rathnayaka (`ishadilathinka@gmail.com`) /Vichaksgi Weedagama (`vichakshiyasendri@gmail.com`)
+- **Intern:** Ishadi Lathinka Rathnayaka (`ishadilathinka@gmail.com`) /Vichakshi Weedagama (`vichakshiyasendri@gmail.com`)
 - **Repository:** `https://github.com/SLTDigitalLab/LeadQualification`
